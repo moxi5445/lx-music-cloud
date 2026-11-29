@@ -1,27 +1,12 @@
 {
-  "v": 202611290700,
-  "updated": "2026-11-29 07:00:09",
+  "v": 202611291300,
+  "updated": "2026-11-29 13:00:05",
   "sources": [
-    {
-      "n": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
-      "v": "260925",
-      "a": "hello world",
-      "s": 40.97,
-      "caps": {
-        "kw": 4,
-        "kg": 4,
-        "tx": 1,
-        "wy": 4,
-        "mg": 3
-      },
-      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
-      "md5": "e093f5d0c64bedad446c522b052a1c43"
-    },
     {
       "n": "fish_music",
       "v": "1.9.0",
       "a": "大鱼吃小鱼",
-      "s": 40.46,
+      "s": 40.49,
       "caps": {
         "kw": 1,
         "kg": 4,
@@ -33,10 +18,24 @@
       "md5": "f1a0e1d1f23cb14f3815171930ff8a26"
     },
     {
+      "n": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
+      "v": "260925",
+      "a": "hello world",
+      "s": 37.7,
+      "caps": {
+        "kw": 4,
+        "kg": 4,
+        "wy": 4,
+        "mg": 3
+      },
+      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
+      "md5": "e093f5d0c64bedad446c522b052a1c43"
+    },
+    {
       "n": "回避聚合V0.0.1",
       "v": "",
       "a": "",
-      "s": 35.58,
+      "s": 35.49,
       "caps": {
         "kw": 4,
         "kg": 4,
@@ -45,6 +44,17 @@
       },
       "f": "members/juhev0-0-1.js",
       "md5": "059857c579536efd6bad491fef7eb60f"
+    },
+    {
+      "n": "收集の聚合接口(LX版)",
+      "v": "1.0.0-beta",
+      "a": "QZ",
+      "s": 6.62,
+      "caps": {
+        "tx": 1
+      },
+      "f": "members/shouji-juheapi-lx.js",
+      "md5": "19d5f3a511c18d60820949f3037bd9f4"
     }
   ]
 }
