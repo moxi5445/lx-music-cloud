@@ -1,42 +1,40 @@
 {
-  "v": 202612020700,
-  "updated": "2026-12-02 07:00:09",
+  "v": 202612021300,
+  "updated": "2026-12-02 13:00:06",
   "sources": [
     {
       "n": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
       "v": "260925",
       "a": "hello world",
-      "s": 40.69,
+      "s": 37.71,
       "caps": {
         "kw": 4,
         "kg": 4,
-        "tx": 1,
         "wy": 4,
         "mg": 3
       },
-      "f": "members/lx-music-source-260925-43bec2.js",
-      "md5": "43bec2edc7a75dfae0f5f990ab04cf41"
+      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
+      "md5": "e093f5d0c64bedad446c522b052a1c43"
     },
     {
-      "n": "fish_music",
-      "v": "1.9.0",
-      "a": "大鱼吃小鱼",
-      "s": 40.51,
+      "n": "杰翔聚合音源",
+      "v": "2.3.0",
+      "a": "https://qm.qq.com/cgi-bin/qm/qr?k=dEBGYbmu1lIRp7bAgHFim0W1uDsYl9v5&jump_from=webapi&authKey=fmTG96MhfqDQ5KARA/OvnuWAigCAloClvYhtSiEQd0jQneXmGons54BwlAh1+bUi",
+      "s": 37.32,
       "caps": {
-        "kw": 1,
+        "kw": 4,
         "kg": 4,
         "tx": 3,
-        "wy": 3,
-        "mg": 4
+        "wy": 3
       },
-      "f": "members/fish-music.js",
-      "md5": "f1a0e1d1f23cb14f3815171930ff8a26"
+      "f": "members/jiexiangjuhesource.js",
+      "md5": "210781c06a445e5f4719dc1391bc46ae"
     },
     {
       "n": "stellarwave-v3.2.0",
       "v": "",
       "a": "",
-      "s": 37.31,
+      "s": 37.3,
       "caps": {
         "kw": 4,
         "kg": 4,
@@ -45,6 +43,17 @@
       },
       "f": "members/stellarwave-v3-2-0.js",
       "md5": "b2eb955f6483bda9378c3392c99177d0"
+    },
+    {
+      "n": "稳定版音源 v1.0.2-debug",
+      "v": "1.0.2-debug",
+      "a": "LX",
+      "s": 6.62,
+      "caps": {
+        "tx": 1
+      },
+      "f": "members/source-v1-0-2-debug.js",
+      "md5": "f1e24e24ae232b58b1fd5f4989a857a3"
     }
   ]
 }
