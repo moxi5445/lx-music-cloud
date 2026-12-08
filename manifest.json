@@ -1,12 +1,42 @@
 {
-  "v": 202612081900,
-  "updated": "2026-12-08 19:00:03",
+  "v": 202612082300,
+  "updated": "2026-12-08 23:00:03",
   "sources": [
+    {
+      "n": "HYWmusic_公益版",
+      "v": "v1.3.0",
+      "a": "Ryn",
+      "s": 44.41,
+      "caps": {
+        "kw": 4,
+        "kg": 4,
+        "tx": 3,
+        "wy": 4,
+        "mg": 2
+      },
+      "f": "members/hywmusic-gongyi.js",
+      "md5": "85ab381e12bf60761d641873a283799c"
+    },
+    {
+      "n": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
+      "v": "260925",
+      "a": "hello world",
+      "s": 42.77,
+      "caps": {
+        "kw": 4,
+        "kg": 3,
+        "tx": 3,
+        "wy": 4,
+        "mg": 3
+      },
+      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
+      "md5": "e093f5d0c64bedad446c522b052a1c43"
+    },
     {
       "n": "fish_music",
       "v": "1.9.0",
       "a": "大鱼吃小鱼",
-      "s": 42.29,
+      "s": 42.35,
       "caps": {
         "kw": 1,
         "kg": 4,
@@ -16,34 +46,6 @@
       },
       "f": "members/fish-music.js",
       "md5": "f1a0e1d1f23cb14f3815171930ff8a26"
-    },
-    {
-      "n": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
-      "v": "260925",
-      "a": "hello world",
-      "s": 37.8,
-      "caps": {
-        "kw": 4,
-        "tx": 4,
-        "wy": 4,
-        "mg": 3
-      },
-      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
-      "md5": "e093f5d0c64bedad446c522b052a1c43"
-    },
-    {
-      "n": "杰翔聚合音源",
-      "v": "2.3.0",
-      "a": "https://qm.qq.com/cgi-bin/qm/qr?k=dEBGYbmu1lIRp7bAgHFim0W1uDsYl9v5&jump_from=webapi&authKey=fmTG96MhfqDQ5KARA/OvnuWAigCAloClvYhtSiEQd0jQneXmGons54BwlAh1+bUi",
-      "s": 33.09,
-      "caps": {
-        "kw": 1,
-        "kg": 4,
-        "tx": 4,
-        "wy": 3
-      },
-      "f": "members/jiexiangjuhesource.js",
-      "md5": "210781c06a445e5f4719dc1391bc46ae"
     }
   ]
 }
