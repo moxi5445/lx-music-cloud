@@ -1,16 +1,16 @@
 /**
  * @name HYWmusic_公益版
- * @version v1.3.0
+ * @version v1.3.2
  * @author Ryn
  * @description qq群：1094095648；965503129
  * 版本类型: 公益版脚本（免费使用）
  * @homepage https://github.com/Macrohard0001/HYWmusic_source
  * @license MIT
- * @updateUrl https://23.254.145.153/api/releases?script=HYWmusic_%E5%85%AC%E7%9B%8A%E7%89%88&scriptType=free&releaseType=lx&version=v1.3.0
+ * @updateUrl https://23.254.145.153/api/releases?script=HYWmusic_%E5%85%AC%E7%9B%8A%E7%89%88&scriptType=gongyi&releaseType=lx&version=v1.3.2
  *
- * 支持平台: kw、tx、wy、mg、qs、bili、ytb、xm、kg
+ * 支持平台: kw、tx、kg、wy、mg、xm、ytb、bili、qs
  * 支持音质: 128k、320k、flac、flac24bit
- * 生成时间: 2026-12-06T11:32:59.140Z
+ * 生成时间: 2026-12-10T12:16:51.769Z
  *
  * 协议参考：ikun-music-source.js + lxmusic.toside.cn/desktop/custom-source
  *   - MUSIC_QUALITY 每平台独立音质（收敛到规范标准集，高音质可直接请求由服务端解析）
@@ -28,13 +28,13 @@ const UPDATE_ENABLE = true
 const { EVENT_NAMES, request, on, send, env, version: LX_VERSION } = globalThis.lx
 
 // ====== 每平台独立音质（参考 ikun） ======
-const MUSIC_QUALITY = JSON.parse('{"kw":["128k","320k","flac","flac24bit"],"tx":["128k","320k","flac","flac24bit"],"wy":["128k","320k","flac","flac24bit"],"mg":["128k","320k"],"qs":["128k","320k"],"bili":["128k","320k"],"ytb":["128k"],"xm":["128k","320k"],"kg":["128k","320k","flac","flac24bit"]}')
+const MUSIC_QUALITY = JSON.parse('{"kw":["128k","320k","flac","flac24bit"],"tx":["128k","320k","flac","flac24bit"],"kg":["128k","320k","flac","flac24bit"],"wy":["128k","320k","flac","flac24bit"],"mg":["128k","320k","flac","flac24bit"],"xm":["128k","320k"],"ytb":["128k","320k"],"bili":["128k","320k"],"qs":["128k","320k","flac"]}')
 const MUSIC_SOURCE = Object.keys(MUSIC_QUALITY)
 
 // ====== 运行参数 ======
 const API_BASE = 'https://23.254.145.153'
 // v1.8.0: 调度服务器白名单 —— API_SERVERS[0]=主调度(API_BASE)，其余为备用；主调度网络级失败自动切换
-const API_SERVERS = JSON.parse('["https://23.254.145.153","http://23.254.145.153","http://103.79.184.97:3010","http://206.187.222.10:3010"]')
+const API_SERVERS = JSON.parse('["https://23.254.145.153","http://23.254.145.153"]')
 const CARD_KEY = '6C1F-53W0-GRKI-EVFG'
 
 // ====== 日志 ======
@@ -96,7 +96,19 @@ const httpFetch = (url, options) => {
   return new Promise((resolve, reject) => {
     let tried = 0
     const attempt = () => {
-      httpFetchOnce(srvUrl(url), options).then(resolve).catch((e) => {
+      httpFetchOnce(srvUrl(url), options).then((resp) => {
+        // v1.8.52: 业务级故障转移 —— 上游 5xx（节点本地资源缺失，如热票池无该歌曲）
+        // 时切换备用调度重试；4xx（鉴权/参数）不切，属客户端侧问题
+        const st = resp && resp.statusCode
+        if (st >= 500 && tried < API_SERVERS.length - 1) {
+          tried++
+          _srvIdx = (_srvIdx + 1) % API_SERVERS.length
+          log.warn('调度服务器返回 ' + st + '，切换到备用: ' + API_SERVERS[_srvIdx])
+          attempt()
+          return
+        }
+        resolve(resp)
+      }).catch((e) => {
         tried++
         if (tried >= API_SERVERS.length) { reject(e); return }
         _srvIdx = (_srvIdx + 1) % API_SERVERS.length
@@ -118,7 +130,7 @@ const httpFetch = (url, options) => {
 // 与服务端内置接口同构：{name, platform, url(含{id}/{quality}占位), mode, field, weight, enabled}
 // 权重加权随机排序；全部直连失败自动回退服务端聚合链路（原流程语义不变）
 const EMBED_APIS = JSON.parse('[]')
-const SCRIPT_TAG = 'HYWmusic_公益版@v1.3.0'
+const SCRIPT_TAG = 'HYWmusic_公益版@v1.3.2'
 
 const pickEmbedApis = (source) => {
   if (!Array.isArray(EMBED_APIS) || EMBED_APIS.length === 0) return []
@@ -433,8 +445,8 @@ send(EVENT_NAMES.inited, {
 })
 
 // ====== 更新检查（v1.3.5+：inited 后异步调用，发现新版本发 updateAlert） ======
-const SCRIPT_VERSION = 'v1.3.0'
-const UPDATE_URL = 'https://23.254.145.153/api/releases?script=HYWmusic_%E5%85%AC%E7%9B%8A%E7%89%88&scriptType=free&releaseType=lx&version=' + SCRIPT_VERSION
+const SCRIPT_VERSION = 'v1.3.2'
+const UPDATE_URL = 'https://23.254.145.153/api/releases?script=HYWmusic_%E5%85%AC%E7%9B%8A%E7%89%88&scriptType=gongyi&releaseType=lx&version=' + SCRIPT_VERSION
 
 const parseVer = (s) => {
   const m = String(s || '').match(/\d+(?:\.\d+)+/)
