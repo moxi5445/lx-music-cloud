@@ -1,18 +1,32 @@
 {
-  "v": 202612132300,
-  "updated": "2026-12-13 23:00:04",
+  "v": 202612140700,
+  "updated": "2026-12-14 07:00:05",
   "sources": [
+    {
+      "n": "安妮独家音源 v7 洛雪版（QQ 修复）",
+      "v": "7.0.1",
+      "a": "电狗（原音源）/ 移植：风宝 / QQ 修复：-",
+      "s": 39.28,
+      "caps": {
+        "kw": 4,
+        "kg": 4,
+        "tx": 4,
+        "wy": 3
+      },
+      "f": "members/source-v7-lx-qq.js",
+      "md5": "22959931552b4688de2ec4a4dd6ecb7c"
+    },
     {
       "n": "fish_music",
       "v": "1.9.0",
       "a": "大鱼吃小鱼",
-      "s": 42.33,
+      "s": 36.51,
       "caps": {
         "kw": 1,
         "kg": 4,
         "tx": 4,
         "wy": 3,
-        "mg": 4
+        "mg": 1
       },
       "f": "members/fish-music.js",
       "md5": "f1a0e1d1f23cb14f3815171930ff8a26"
@@ -28,23 +42,8 @@
         "wy": 4,
         "mg": 3
       },
-      "f": "members/lx-music-source-260925-43bec2.js",
-      "md5": "43bec2edc7a75dfae0f5f990ab04cf41"
-    },
-    {
-      "n": "HYWmusic_公益版",
-      "v": "v1.3.0",
-      "a": "Ryn",
-      "s": 34.03,
-      "caps": {
-        "kw": 4,
-        "kg": 1,
-        "tx": 2,
-        "wy": 3,
-        "mg": 2
-      },
-      "f": "members/hywmusic-gongyi.js",
-      "md5": "85ab381e12bf60761d641873a283799c"
+      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
+      "md5": "e093f5d0c64bedad446c522b052a1c43"
     }
   ]
 }
