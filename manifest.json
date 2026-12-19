@@ -1,27 +1,27 @@
 {
-  "v": 202612191900,
-  "updated": "2026-12-19 19:00:06",
+  "v": 202612192300,
+  "updated": "2026-12-19 23:00:08",
   "sources": [
     {
-      "n": "fish_music",
-      "v": "1.9.0",
-      "a": "大鱼吃小鱼",
-      "s": 40.34,
+      "n": "HYWmusic_公益版",
+      "v": "v1.3.2",
+      "a": "Ryn",
+      "s": 40.11,
       "caps": {
-        "kw": 1,
+        "kw": 4,
         "kg": 4,
-        "tx": 3,
+        "tx": 2,
         "wy": 3,
-        "mg": 4
+        "mg": 2
       },
-      "f": "members/fish-music.js",
-      "md5": "f1a0e1d1f23cb14f3815171930ff8a26"
+      "f": "members/hywmusic-gongyi.js",
+      "md5": "bd4ff9891cd4424d31e71744060d6c5e"
     },
     {
       "n": "安妮独家音源 v7 洛雪版（QQ 修复）",
       "v": "7.0.1",
       "a": "电狗（原音源）/ 移植：风宝 / QQ 修复：-",
-      "s": 39.28,
+      "s": 39.27,
       "caps": {
         "kw": 4,
         "kg": 4,
@@ -32,19 +32,19 @@
       "md5": "22959931552b4688de2ec4a4dd6ecb7c"
     },
     {
-      "n": "HYWmusic_公益版",
-      "v": "v1.3.2",
-      "a": "Ryn",
-      "s": 34.18,
+      "n": "fish_music",
+      "v": "1.9.0",
+      "a": "大鱼吃小鱼",
+      "s": 34.3,
       "caps": {
         "kw": 1,
         "kg": 4,
-        "tx": 2,
+        "tx": 3,
         "wy": 3,
-        "mg": 2
+        "mg": 1
       },
-      "f": "members/hywmusic-gongyi.js",
-      "md5": "bd4ff9891cd4424d31e71744060d6c5e"
+      "f": "members/fish-music.js",
+      "md5": "f1a0e1d1f23cb14f3815171930ff8a26"
     }
   ]
 }
