@@ -8,11 +8,11 @@
  * 固定导入地址（永久有效）：https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/lx-cloud.js
  * 运行时配置通道（按序回退）：raw.githubusercontent / cdn.jsdelivr / fastly.jsdelivr / gh-proxy / ghproxy
  *
- * 由 ql-lx-source 1.3.2 于 2026-12-21 13:00:09 自动生成
+ * 由 ql-lx-source 1.3.2 于 2026-12-21 19:00:08 自动生成
  * 成员仅收录当轮五平台真实取链成功者（平台:实测最高音质）：
- *   1. fish_music（实测 酷我:flac/酷狗:flac24bit/QQ音乐:flac/网易云:flac/咪咕:flac24bit，44.5分）
+ *   1. fish_music（实测 酷我:128k/酷狗:flac24bit/QQ音乐:flac/网易云:flac/咪咕:flac24bit，40.3分）
  *   2. 安妮独家音源 v7 洛雪版（QQ 修复）（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:flac24bit/网易云:flac，39.3分）
- *   3. HYWmusic_公益版（实测 酷我:flac/酷狗:flac24bit/QQ音乐:320k/网易云:flac/咪咕:320k，38.5分）
+ *   3. HYWmusic_公益版（实测 酷我:128k/酷狗:128k/QQ音乐:320k/网易云:flac24bit/咪咕:320k，30.4分）
  */
 'use strict';
 (function () {
@@ -25,7 +25,7 @@
   var Q_ALIAS = { hires: 'flac24bit', master: 'flac24bit', zida: 'flac', atmos: 'flac', dolby: 'flac' };
   var PNAME = { kw: '酷我音乐', kg: '酷狗音乐', tx: 'QQ音乐', wy: '网易云音乐', mg: '咪咕音乐' };
   var URL_RE = new RegExp('^https?://', 'i');
-  var MEMBERS = [{"n":"fish_music","v":"1.9.0","a":"大鱼吃小鱼","s":44.52,"caps":{"kw":3,"kg":4,"tx":3,"wy":3,"mg":4}},{"n":"安妮独家音源 v7 洛雪版（QQ 修复）","v":"7.0.1","a":"电狗（原音源）/ 移植：风宝 / QQ 修复：-","s":39.28,"caps":{"kw":4,"kg":4,"tx":4,"wy":3}},{"n":"HYWmusic_公益版","v":"v1.3.0","a":"Ryn","s":38.46,"caps":{"kw":3,"kg":4,"tx":2,"wy":3,"mg":2}}];
+  var MEMBERS = [{"n":"fish_music","v":"1.9.0","a":"大鱼吃小鱼","s":40.32,"caps":{"kw":1,"kg":4,"tx":3,"wy":3,"mg":4}},{"n":"安妮独家音源 v7 洛雪版（QQ 修复）","v":"7.0.1","a":"电狗（原音源）/ 移植：风宝 / QQ 修复：-","s":39.28,"caps":{"kw":4,"kg":4,"tx":4,"wy":3}},{"n":"HYWmusic_公益版","v":"v1.3.0","a":"Ryn","s":30.38,"caps":{"kw":1,"kg":1,"tx":2,"wy":4,"mg":2}}];
   var REAL_GLOBAL = globalThis;
   var states = [];
 
@@ -214,8 +214,8 @@
 
   // ==================== 云更新（构建期注入） ====================
   var CLOUD_CHANNELS = ["https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/","https://cdn.jsdelivr.net/gh/moxi5445/lx-music-cloud@main/","https://fastly.jsdelivr.net/gh/moxi5445/lx-music-cloud@main/","https://gh-proxy.com/https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/","https://ghproxy.net/https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/"];
-  var CLOUD_VERSION = 202612211300;
-  var CLOUD_VERSION_TEXT = "2026-12-21 13:00:09";
+  var CLOUD_VERSION = 202612211900;
+  var CLOUD_VERSION_TEXT = "2026-12-21 19:00:08";
   var CLOUD_UPDATE_URL = "https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/lx-cloud.js";
 
   function cloudHttpGet(u, ms) {
