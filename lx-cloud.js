@@ -1,18 +1,18 @@
 /*!
  * @name 落雪云更新音源(实测)
  * @description 启动自动拉取服务器最新实测音源配置，桌面端云端换源即时生效，移动端内置兜底+更新提醒
- * @version 2026.12.22
+ * @version 2026.12.23
  * @author ql-lx-source
  * @homepage https://github.com/moxi5445/lx-music-cloud
  *
  * 固定导入地址（永久有效）：https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/lx-cloud.js
  * 运行时配置通道（按序回退）：raw.githubusercontent / cdn.jsdelivr / fastly.jsdelivr / gh-proxy / ghproxy
  *
- * 由 ql-lx-source 1.3.2 于 2026-12-22 23:00:08 自动生成
+ * 由 ql-lx-source 1.3.2 于 2026-12-23 07:00:12 自动生成
  * 成员仅收录当轮五平台真实取链成功者（平台:实测最高音质）：
  *   1. 宇宙音源（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:flac24bit/网易云:flac24bit/咪咕:flac24bit，50.4分）
- *   2. 豆包定制[聚合音源]（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:flac24bit/网易云:flac24bit/咪咕:flac24bit，48.9分）
- *   3. fish_music（实测 酷我:128k/酷狗:flac24bit/QQ音乐:flac/网易云:flac/咪咕:flac24bit，40.4分）
+ *   2. fish_music（实测 酷我:128k/酷狗:flac24bit/QQ音乐:flac/网易云:flac/咪咕:flac24bit，40.5分）
+ *   3. 豆包定制[聚合音源]（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:flac24bit/网易云:flac24bit，39.8分）
  */
 'use strict';
 (function () {
@@ -25,7 +25,7 @@
   var Q_ALIAS = { hires: 'flac24bit', master: 'flac24bit', zida: 'flac', atmos: 'flac', dolby: 'flac' };
   var PNAME = { kw: '酷我音乐', kg: '酷狗音乐', tx: 'QQ音乐', wy: '网易云音乐', mg: '咪咕音乐' };
   var URL_RE = new RegExp('^https?://', 'i');
-  var MEMBERS = [{"n":"宇宙音源","v":"1.0.3","a":"Toskysun","s":50.38,"caps":{"kw":4,"kg":4,"tx":4,"wy":4,"mg":4}},{"n":"豆包定制[聚合音源]","v":"11.11 接口满编版","a":"豆包定制","s":48.9,"caps":{"kw":4,"kg":4,"tx":4,"wy":4,"mg":4}},{"n":"fish_music","v":"1.9.0","a":"大鱼吃小鱼","s":40.4,"caps":{"kw":1,"kg":4,"tx":3,"wy":3,"mg":4}}];
+  var MEMBERS = [{"n":"宇宙音源","v":"1.0.3","a":"Toskysun","s":50.39,"caps":{"kw":4,"kg":4,"tx":4,"wy":4,"mg":4}},{"n":"fish_music","v":"1.9.0","a":"大鱼吃小鱼","s":40.5,"caps":{"kw":1,"kg":4,"tx":3,"wy":3,"mg":4}},{"n":"豆包定制[聚合音源]","v":"11.11 接口满编版","a":"豆包定制","s":39.77,"caps":{"kw":4,"kg":4,"tx":4,"wy":4}}];
   var REAL_GLOBAL = globalThis;
   var states = [];
 
@@ -496,1332 +496,6 @@
     var sb = makeSandbox(lx);
     try {
       (function (lx, window, self, global, globalThis, console) {
-/*!
- * @name 豆包定制[聚合音源]
- * @description v11.11接口满编版：溯音酷我128k恢复(10-15实测Range 206可播)，kw 128k五路兜底(溯音酷我/星海后端/酷我官方/长青/念心)满编；探测歌曲池轮换(晴天/海阔天空/稻香)防单曲被风控误判；v11.10双音质分域探测/音质校验/音质优先保持
- * @version 11.11 接口满编版
- * @author 豆包定制
- * @contribution 实测(2026-10-15)：溯音酷我flac✅206、128k✅恢复(10-07时410死链→10-15新签名可播)；溯音163(免费歌)✅；GDAPI(320)✅m801直链；星海后端(带X-Token)✅kw-bj；酷我官方✅206；网易云outer✅302；长青kw/念心kw✅302→car-er 206；仍失效:溯音QQ(-403)/溯音咪咕(502)/星海备(000)/星海zrcdy(410废弃)；上游全部无更新(pdone指纹一致/洛雪v2.12.6/星海51372B一致)
- */
-// ============================================================
-// 第一部分：常量配置
-// ============================================================
-const CACHE_TTL_MS = 21600000;          // 6小时 成功缓存
-const FAIL_CACHE_TTL_MS = 300000;       // 5分钟 失败缓存
-const CACHE_MAX_SIZE = 500;
-const FAIL_CACHE_MAX_SIZE = 300;
-const HTTP_URL_REGEX = /^https?:\/\//i;
-const BREAKER_THRESHOLD = 3;            // 连续失败熔断阈值
-const BREAKER_COOLDOWN_MS = 180000;     // 熔断冷却 3分钟
-const RETRY_TIMES = 1;                  // 网络错误重试次数(v11.8:2→1，避免重试放大)
-const RACE_OVERALL_TIMEOUT_MS = 6000;   // fallbackRace 整体超时(v11.8新增)
-
-const ERROR_CODES = {
-  NETWORK_TIMEOUT: 'NETWORK_TIMEOUT',
-  NETWORK_ERROR: 'NETWORK_ERROR',
-  PARAM_ERROR: 'PARAM_ERROR',
-  COPYRIGHT_LIMIT: 'COPYRIGHT_LIMIT',
-  RATE_LIMIT: 'RATE_LIMIT',
-  SERVER_ERROR: 'SERVER_ERROR',
-  NOT_FOUND: 'NOT_FOUND',
-  MISMATCH: 'SONG_MISMATCH',
-  CONFIG_ERROR: 'CONFIG_ERROR'
-};
-
-const TIMEOUT_CONFIG = { search: 3000, parse: 5000, default: 5000 }; // v11.8: parse 8000→5000
-
-// API 端点
-// GD Studio（实测：仅网易云 netease，br=999→真实flac/br=320→320k/br=128→128k；免费公共服务，5分钟50次限制，仅用于wy高音质链，不进128k兜底竞速）
-const GD_API = "https://music-api.gdstudio.xyz/api.php?use_xbridge3=true&loader_name=forest&need_sec_link=1&sec_link_scene=im&theme=light";
-const XINGHAI_BACKUP_API = "https://music-dl.sayqz.com/api/"; // 实测：域名不可解析，已失效（保留常量便于恢复）
-// 溯音系（实测：仅 Kuwo 可用；QQ -403维护中；163 免费歌恢复可用；咪咕 502 IP限制）
-const SUYIN_QQ_API = "https://oiapi.net/api/QQ_Music";
-const SUYIN_QQ_KEY = "oiapi-ef6133b7-ac2f-dc7d-878c-d3e207a82575";
-const SUYIN_163_API = "https://oiapi.net/api/Music_163";
-const SUYIN_KUWO_API = "https://oiapi.net/api/Kuwo";
-const SUYIN_MIGU_API = "https://api.xcvts.cn/api/music/migu";
-// Huibq：实测仅酷我真实可用，其他平台假兜底，默认关闭
-const HUIBQ_API = "https://lxmusicapi.onrender.com";
-const HUIBQ_REQUEST_KEY = "share-v3";
-// 聆川（未配置，默认关闭）
-const LINGCHUAN_API = "https://api.lingchuan.com/v1";
-// 星海后端主域聚合（v11.8重新接入：仅 kw、仅128k；实测 code==200→真实酷我mp3；wy 签名URL本机403疑绑定后端出口IP，未接入wy）
-const XINGHAI_BACKEND_API = "https://yy.zddyr.top/lx/api/";
-// 网易云官方 outer 直连（免费歌302→真实mp3；VIP/无版权歌404自动跳过；固定128k）
-const WY_OUTER_API = "https://music.163.com/song/media/outer/url?id={id}.mp3";
-// 酷我官方直连（自研：搜索r.s→rid→convert_url，固定128k真实mp3，无第三方）
-const KUWO_SEARCH_API = "http://search.kuwo.cn/r.s";
-const KUWO_CONVERT_API = "http://antiserver.kuwo.cn/anti.s";
-// ikun 服务器源（需卡密；填入 IKUN_API_KEY 并开启 ikun 开关后生效）
-const IKUN_API = "https://api.ikunshare.com";
-const IKUN_API_KEY = ""; // 填入你的 ikun 卡密后开启使用
-
-// 长青SVIP（实测：IP白名单/无链接/需付费level，已失效，默认关闭）
-const CHANGQING_URL_TEMPLATES = {
-  tx: "http://175.27.166.236/kgqq/qq.php?type=mp3&id={id}&level={level}",
-  wy: "http://175.27.166.236/wy/wy.php?type=mp3&id={id}&level={level}",
-  kw: "https://musicapi.haitangw.net/music/kw.php?type=mp3&id={id}&level={level}",
-  kg: "https://music.haitangw.cc/kgqq/kg.php?type=mp3&id={id}&level={level}",
-  mg: "https://music.haitangw.cc/musicapi/mg.php?type=mp3&id={id}&level={level}"
-};
-// 念心SVIP（实测：全部404/空跳转，已失效，默认关闭）
-const NIANXIN_URL_TEMPLATES = {
-  tx: "https://music.nxinxz.com/kgqq/tx.php?id={id}&level={level}&type=mp3",
-  wy: "http://music.nxinxz.com/wy.php?id={id}&level={level}&type=mp3",
-  kw: "http://music.nxinxz.com/kw.php?id={id}&level={level}&type=mp3",
-  kg: "https://music.nxinxz.com/kgqq/kg.php?id={id}&level={level}&type=mp3",
-  mg: "http://music.nxinxz.com/mg.php?id={id}&level={level}&type=mp3"
-};
-
-// ============================================================
-// 第二部分：音源开关（按实测结果配置，可自行调整）
-// ============================================================
-const SOURCE_TOGGLES = {
-  // ---- 默认开启（实测可用） ----
-  suyinKuwo: true,      // 溯音酷我：全平台兜底(第三方，支持flac/320k/128k)
-  wyOuter: true,        // 网易云官方outer直连：固定128k免费歌直链(实测可用)
-  kuwoOfficial: true,   // 酷我官方直连：固定128k真实mp3(实测可用，无第三方)
-  suyin163: true,       // 溯音163：免费歌真实128k直链，VIP歌url:null自动跳过
-  gdWy: true,           // GD Studio：wy flac/320k高音质优先源(限5min50次，仅高音质链用)
-  xinghaiBackend: true, // 星海后端主域：kw 128k 第三重兜底(与溯音酷我/酷我官方并列)
-  // ---- 默认关闭（接口失效/需配置，可自行开启） ----
-  xinghaiBackup: false, // 星海备：域名不可解析
-  suyinQQ: false,       // 溯音QQ：实测-403维护中
-  suyinMigu: false,     // 溯音咪咕：实测502(上游IP被咪咕封)
-  changqingVip: true,  // 长青：v11.9实测仅kw恢复(302→car-er.kuwo.cn新鲜mp3)，仅kw 128k兜底
-  nianxinVip: true,    // 念心：v11.9实测仅kw恢复(302→car-er.kuwo.cn新鲜mp3)，仅kw 128k兜底
-  huibq: false,         // Huibq：实测仅酷我真实，其他平台假兜底
-  lingchuan: false,     // 聆川：需配置
-  ikun: false           // ikun服务器源：需卡密(IKUN_API_KEY)，填入后开启
-};
-
-// ============================================================
-// 第二部分B：健康探测模块（v11.8：探测清单收敛为当前可用源 + 并发探测 + 统一跟随302）
-// ============================================================
-// 运行时开关：随探测结果自动变化；buildSourceChain 以它为准
-const runtimeToggles = { ...SOURCE_TOGGLES };
-
-const HEALTH_CHECK_INTERVAL_MS = 10 * 60 * 1000; // 每10分钟一轮
-const HEALTH_CHECK_INITIAL_DELAY_MS = 60 * 1000; // 加载后1分钟开始第一轮
-const HEALTH_CHECK_TIMEOUT = 6000;                // 单次探测超时(v11.8:4000→6000，减少误摘)
-const PROBE_PASS_REQUIRED = 2;                    // 连续通过2次才判定可用（防抖动）
-const PROBE_FAIL_REQUIRED = 2;                    // 连续失败2次才判定失效（防抖动）
-// v11.11：探测歌曲池轮换（晴天/海阔天空/稻香），避免单曲被风控导致探测误判
-const PROBE_SONG_POOL = ["晴天", "海阔天空", "稻香"];
-
-// 各源探测请求定义：仅保留当前可用源，失效源不再每轮空打
-function buildProbeConfig() {
-  const probeSong = PROBE_SONG_POOL[(globalThis.__probeRound || 0) % PROBE_SONG_POOL.length];
-  return {
-    gdWy: {
-      url: `${GD_API}&types=url&source=netease&id=186016&br=320`,
-      check: b => !!b && typeof b === "object" && typeof b.url === "string" && b.url.length > 0
-    },
-    xinghaiBackend: {
-      url: `${XINGHAI_BACKEND_API}?source=kw&name=${encodeURIComponent("晴天")}&singer=${encodeURIComponent("周杰伦")}&songmid=1&interval=&albumName=&quality=128k`,
-      headers: { "X-Token": xinghaiBackendToken(), "X-Client": "lx-aggregate/11.7" },
-      check: b => !!b && typeof b === "object" && Number(b.code) === 200 && typeof b.url === "string" && b.url.length > 0
-    },
-    suyin163: {
-      url: `${SUYIN_163_API}?id=2652820720`, // 探测用免费歌（code:0 + data[0].url 真实mp3）
-      check: b => !!b && typeof b === "object" && Array.isArray(b.data) && typeof (b.data[0] || {}).url === "string" && b.data[0].url.length > 0
-    },
-    suyinKuwo: {
-      // v11.10 P0：双音质分域探测(flac br=1 + 128k br=7)，任一可播即算源存活；
-      // 修复"128k仍410死链但flac已恢复新签名"时单路探测误判整体失效、误摘高音质源
-      // v11.11：探测歌曲走 PROBE_SONG_POOL 轮换，防单曲被风控误判
-      probes: [
-        {
-          url: `${SUYIN_KUWO_API}?msg=${encodeURIComponent(probeSong)}&n=1&br=1`,
-          check: b => !!b && typeof b === "object" && (!!(b.data && b.data.url) || /音乐链接/.test(String(b.message || ""))),
-          extractUrl: b => ((b && b.data && b.data.url) ? b.data.url : (String((b && b.message) || "").match(/音乐链接[：:](\S+)/) || [])[1]) || null
-        },
-        {
-          url: `${SUYIN_KUWO_API}?msg=${encodeURIComponent(probeSong)}&n=1&br=7`,
-          check: b => !!b && typeof b === "object" && (!!(b.data && b.data.url) || /音乐链接/.test(String(b.message || ""))),
-          extractUrl: b => ((b && b.data && b.data.url) ? b.data.url : (String((b && b.message) || "").match(/音乐链接[：:](\S+)/) || [])[1]) || null
-        }
-      ]
-    },
-    wyOuter: {
-      url: WY_OUTER_API.replace("{id}", "2652820720"),
-      headers: { "User-Agent": getMobileUserAgent() },
-      checkRes: res => res.statusCode === 200 && /audio|octet|mpeg/i.test(String(res.headers?.["content-type"] || ""))
-    },
-    kuwoOfficial: {
-      url: `${KUWO_SEARCH_API}?client=kt&all=${encodeURIComponent("晴天 周杰伦")}&pn=0&rn=1&ft=music&rformat=json&encoding=utf8`,
-      headers: { "User-Agent": getMobileUserAgent() },
-      check: b => {
-        const raw = typeof b === "string" ? b : String(b || "");
-        return raw.includes("MP3RID") && raw.includes("abslist");
-      }
-    },
-    // v11.9：长青kw/念心kw 302→car-er.kuwo.cn新鲜mp3，Range校验可播(用rid=228908 晴天周杰伦)
-    changqingVip: {
-      url: CHANGQING_URL_TEMPLATES.kw.replace("{id}", "228908").replace("{level}", "standard"),
-      headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
-      checkRes: res => (res.statusCode === 200 || res.statusCode === 206) && /audio|octet|mpeg/i.test(String(res.headers?.["content-type"] || "")) && !/kw\.php/.test(String(res.url || ""))
-    },
-    nianxinVip: {
-      url: NIANXIN_URL_TEMPLATES.kw.replace("{id}", "228908").replace("{level}", "standard"),
-      headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
-      checkRes: res => (res.statusCode === 200 || res.statusCode === 206) && /audio|octet|mpeg/i.test(String(res.headers?.["content-type"] || "")) && !/nxinxz\.com/.test(String(res.url || ""))
-    }
-  };
-}
-
-const probeState = {
-  passCount: {},
-  failCount: {},
-  running: false
-};
-
-async function probeSingleSource(id, cfg) {
-  // v11.10 P0：支持多路探测(probes)，任一路"结构+可播"通过即算源存活；
-  // 解决溯音酷我"flac已恢复但128k仍410"时，单路(仅128k)探测误判整体失效、误摘高音质源的问题
-  const probes = cfg.probes || [{
-    url: cfg.url,
-    headers: cfg.headers,
-    check: cfg.check,
-    checkRes: cfg.checkRes,
-    extractUrl: cfg.extractUrl
-  }];
-  try {
-    const results = await Promise.all(probes.map(async p => {
-      try {
-        const res = await httpRequest(p.url || "", {
-          method: "GET",
-          headers: { "User-Agent": getMobileUserAgent(), ...(p.headers || {}) },
-          timeout: HEALTH_CHECK_TIMEOUT,
-          follow_max: 5   // v11.8 P0：统一跟随302，修复wyOuter(outer 302→mp3)被误判失败
-        });
-        let usable = p.checkRes ? p.checkRes(res) : (p.check ? p.check(res.body) : true);
-        // v11.9 P0：结构/状态通过后，对解析出的音频URL做Range可播性二次校验，
-        // 识破"网关200、结构完整、但CDN签名已过期410死链"的假存活(如溯音酷我)
-        if (usable && typeof p.extractUrl === "function") {
-          const audioUrl = p.extractUrl(res.body);
-          usable = audioUrl ? await isAudioPlayable(audioUrl) : false;
-        }
-        return usable;
-      } catch (e) {
-        return false;
-      }
-    }));
-    return { usable: results.some(Boolean), raw: null };
-  } catch (e) {
-    return { usable: false, raw: null };
-  }
-}
-
-function applyProbeResult(id, usable) {
-  if (usable) {
-    probeState.failCount[id] = 0;
-    probeState.passCount[id] = (probeState.passCount[id] || 0) + 1;
-    if (probeState.passCount[id] >= PROBE_PASS_REQUIRED) {
-      const wasOff = runtimeToggles[id] === false;
-      if (wasOff) {
-        runtimeToggles[id] = true;
-        logInfo(`健康探测: [${id}] 连续${PROBE_PASS_REQUIRED}次探测通过，已自动启用`);
-      }
-      probeState.passCount[id] = 0; // 重置，避免反复打日志
-    }
-  } else {
-    probeState.passCount[id] = 0;
-    probeState.failCount[id] = (probeState.failCount[id] || 0) + 1;
-    if (probeState.failCount[id] >= PROBE_FAIL_REQUIRED) {
-      const wasOn = runtimeToggles[id] === true;
-      if (wasOn) {
-        runtimeToggles[id] = false;
-        logWarn(`健康探测: [${id}] 连续${PROBE_FAIL_REQUIRED}次探测失败，已自动关闭(恢复后会自动启用)`);
-      }
-      probeState.failCount[id] = 0;
-    }
-  }
-}
-
-async function runHealthCheck() {
-  if (probeState.running) return;
-  probeState.running = true;
-  // v11.11：轮次先递增再构建配置，确保探测歌曲池轮换从首轮生效
-  const round = (globalThis.__probeRound = (globalThis.__probeRound || 0) + 1);
-  const probeConfig = buildProbeConfig();
-  const ids = Object.keys(probeConfig);
-  logInfo(`健康探测: 开始第${round}轮，共${ids.length}个源(并发)`);
-  // v11.8 P2：改并发探测，一轮从~50s降到~6s
-  await Promise.all(ids.map(async id => {
-    const result = await probeSingleSource(id, probeConfig[id]);
-    applyProbeResult(id, result.usable);
-  }));
-  const active = Object.keys(runtimeToggles).filter(k => runtimeToggles[k]);
-  logInfo(`健康探测: 本轮完成，当前自动启用: ${active.join(", ")}`);
-  probeState.running = false;
-}
-
-function startHealthCheck() {
-  setTimeout(async () => {
-    try { await runHealthCheck(); } catch (e) { logWarn(`健康探测异常: ${e.message}`); }
-    setTimeout(function tick() {
-      runHealthCheck().then(() => {
-        setTimeout(tick, HEALTH_CHECK_INTERVAL_MS);
-      }).catch(() => {
-        setTimeout(tick, HEALTH_CHECK_INTERVAL_MS);
-      });
-    }, HEALTH_CHECK_INTERVAL_MS);
-  }, HEALTH_CHECK_INITIAL_DELAY_MS);
-}
-
-const Q = ["128k", "320k", "flac", "flac24bit"];
-const PLATFORM_QUALITIES = { wy: Q, tx: Q, kw: Q, kg: Q, mg: Q };
-// v11.8 P0-6：上报 qualitys 按真实能力裁剪——不再上报无人能交付的 flac24bit
-const REPORT_QUALITIES = {
-  wy: ["128k", "320k", "flac"],   // outer/suyin163=128k；GD Studio=flac；suyinKuwo=flac兜底
-  tx: ["128k", "320k", "flac"],   // 仅 suyinKuwo 搜索酷我兜底
-  kw: ["128k", "320k", "flac"],   // kuwoOfficial/xinghaiBackend=128k；suyinKuwo=flac
-  kg: ["128k", "320k", "flac"],   // 仅 suyinKuwo 搜索酷我兜底
-  mg: ["128k", "320k", "flac"]    // 仅 suyinKuwo 搜索酷我兜底
-};
-
-const PLATFORM_TO_XINGHAI_BACKUP = { wy: "netease", tx: "qq", kw: "kuwo" };
-const QUALITY_TO_BR = { "128k": "128", "192k": "192", "320k": "320", flac: "740", flac24bit: "999", "24bit": "999" };
-const QUALITY_TO_SUYIN_QQ_BR = { "128k": 7, "320k": 5, flac: 4, hires: 3, atmos: 2, master: 1, "24bit": 1 };
-const QUALITY_TO_KUWO_BR = { flac: 1, "320k": 5, "128k": 7, "24bit": 1 };
-const HIRES_QUALITY_SET = new Set(["24bit", "flac", "flac24bit", "hires", "master", "atmos"]);
-// v11.8 P0-4：实际音质降级阶梯（去掉无源区分的192k短接），请求音质放首位再向下降级
-const QUALITY_PRIORITY = ["flac24bit", "flac", "320k", "128k"];
-// v11.8 P0-1：音质等级数值，用于源能力过滤与缓存音质校验
-const QUALITY_RANK = { "128k": 1, "192k": 2, "320k": 3, flac: 4, flac24bit: 5, hires: 4, master: 5, atmos: 5, "24bit": 5 };
-function qualityRank(q) { return QUALITY_RANK[String(q || "128k").toLowerCase()] || 1; }
-const QUALITY_FIRST = true; // 音质优先模式：解析从请求音质(默认flac)开始逐级降级
-
-const { EVENT_NAMES, request, on, send, utils, env, version } = globalThis.lx;
-
-// ============================================================
-// 第三部分：日志 + LRU双层缓存 + 断路器
-// ============================================================
-const LOG_ENABLED = true;
-function logInfo(...args) { if (LOG_ENABLED) console.log("[聚合音源][信息]", ...args); }
-function logWarn(...args) { if (LOG_ENABLED) console.warn("[聚合音源][警告]", ...args); }
-function logError(...args) { if (LOG_ENABLED) console.error("[聚合音源][错误]", ...args); }
-
-// v11.8：直接用原字符串作 Map 键（Map 支持字符串键），省掉32位哈希与碰撞覆盖
-function createLRUCache(maxSize, ttl) {
-  const map = new Map();
-  return {
-    get(key) {
-      const entry = map.get(key);
-      if (!entry) return null;
-      if (Date.now() - entry.timestamp >= ttl) { map.delete(key); return null; }
-      map.delete(key);
-      map.set(key, entry);
-      return entry.value;
-    },
-    set(key, value) {
-      if (map.has(key)) map.delete(key);
-      map.set(key, { value, timestamp: Date.now() });
-      if (map.size > maxSize) {
-        const firstKey = map.keys().next().value;
-        if (firstKey !== undefined) map.delete(firstKey);
-      }
-    },
-    hasExpired(key) {
-      const entry = map.get(key);
-      if (!entry) return false;
-      return Date.now() - entry.timestamp >= ttl;
-    },
-    getExpired(key) {
-      const entry = map.get(key);
-      return entry ? entry.value : null;
-    }
-  };
-}
-const successCache = createLRUCache(CACHE_MAX_SIZE, CACHE_TTL_MS);
-const failCache = createLRUCache(FAIL_CACHE_MAX_SIZE, FAIL_CACHE_TTL_MS);
-
-const breakerMap = new Map();
-function getBreaker(sourceId) {
-  if (!breakerMap.has(sourceId)) {
-    breakerMap.set(sourceId, { state: 'closed', failureCount: 0, lastFailureTime: 0, totalRequests: 0, totalSuccess: 0, totalTime: 0 });
-  }
-  return breakerMap.get(sourceId);
-}
-function canExecute(sourceId) {
-  const b = getBreaker(sourceId);
-  if (b.state === 'closed') return true;
-  if (b.state === 'open') {
-    if (Date.now() - b.lastFailureTime >= BREAKER_COOLDOWN_MS) {
-      b.state = 'half-open';
-      return true;
-    }
-    return false;
-  }
-  return false;
-}
-function recordSuccess(sourceId, duration) {
-  const b = getBreaker(sourceId);
-  b.totalRequests++;
-  b.totalSuccess++;
-  b.totalTime += duration;
-  if (b.state === 'half-open') { b.state = 'closed'; b.failureCount = 0; logWarn(`断路器[${sourceId}] 半开试探成功，恢复`); }
-  b.failureCount = 0;
-}
-function recordFailure(sourceId) {
-  const b = getBreaker(sourceId);
-  b.totalRequests++;
-  b.failureCount++;
-  b.lastFailureTime = Date.now();
-  if (b.state === 'half-open') { b.state = 'open'; logWarn(`断路器[${sourceId}] 半开试探失败，重新熔断`); return; }
-  if (b.state === 'closed' && b.failureCount >= BREAKER_THRESHOLD) {
-    b.state = 'open';
-    logWarn(`断路器[${sourceId}] 连续失败${BREAKER_THRESHOLD}次，熔断${BREAKER_COOLDOWN_MS / 1000}秒`);
-  }
-}
-function getSourceStats(sourceId) {
-  const b = getBreaker(sourceId);
-  return {
-    successRate: b.totalRequests === 0 ? 1 : b.totalSuccess / b.totalRequests,
-    avgTime: b.totalSuccess === 0 ? 9999 : b.totalTime / b.totalSuccess,
-    state: b.state
-  };
-}
-
-// ============================================================
-// 第四部分：HTTP 请求封装
-// ============================================================
-function httpRequest(url, options = { method: "GET" }) {
-  const timeout = options.timeout || TIMEOUT_CONFIG.default;
-  return new Promise((resolve, reject) => {
-    const startTime = Date.now();
-    request(url, { timeout, ...options }, (err, res) => {
-      const duration = Date.now() - startTime;
-      if (err) {
-        const code = String(err.message || "").includes("timeout") ? ERROR_CODES.NETWORK_TIMEOUT : ERROR_CODES.NETWORK_ERROR;
-        const error = new Error(`${code}: ${err.message}`);
-        error.code = code;
-        reject(error);
-        return;
-      }
-      let body = res?.body;
-      if (typeof body === "string") {
-        const trimmed = body.trim();
-        if (trimmed.startsWith("{") || trimmed.startsWith("[") || trimmed.startsWith('"')) {
-          try { body = JSON.parse(trimmed); } catch (e) { /* 保持原始 */ }
-        }
-      }
-      const result = { statusCode: res?.statusCode ?? 0, headers: res?.headers || {}, body, duration, url: res?.url || url };
-      if (result.statusCode >= 500) {
-        const error = new Error(`${ERROR_CODES.SERVER_ERROR}: HTTP ${result.statusCode}`);
-        error.code = ERROR_CODES.SERVER_ERROR;
-        reject(error);
-      } else if (result.statusCode === 429) {
-        const error = new Error(`${ERROR_CODES.RATE_LIMIT}: 被限流`);
-        error.code = ERROR_CODES.RATE_LIMIT;
-        reject(error);
-      } else if (result.statusCode >= 400) {
-        const error = new Error(`${ERROR_CODES.NETWORK_ERROR}: HTTP ${result.statusCode}`);
-        error.code = ERROR_CODES.NETWORK_ERROR;
-        reject(error);
-      } else {
-        resolve(result);
-      }
-    });
-  });
-}
-
-async function httpRequestWithRetry(url, options = {}, retries = RETRY_TIMES) {
-  let lastError = null;
-  for (let i = 0; i <= retries; i++) {
-    try {
-      return await httpRequest(url, options);
-    } catch (e) {
-      lastError = e;
-      // 网络错误/超时/5xx临时错误重试；4xx(403/404)与429限流不重试
-      if (e.code !== ERROR_CODES.NETWORK_TIMEOUT && e.code !== ERROR_CODES.NETWORK_ERROR && e.code !== ERROR_CODES.SERVER_ERROR) break;
-      if (i < retries) {
-        const delay = Math.pow(2, i) * 200;
-        await new Promise(r => setTimeout(r, delay));
-      }
-    }
-  }
-  throw lastError;
-}
-
-function buildQueryString(params = {}) {
-  const parts = Object.entries(params)
-    .filter(([, v]) => v !== undefined && v !== null)
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
-  return parts.length ? "?" + parts.join("&") : "";
-}
-
-async function httpGet(url, params = {}, timeoutType = 'default') {
-  const fullUrl = url + buildQueryString(params);
-  const res = await httpRequestWithRetry(fullUrl, { method: "GET", timeout: TIMEOUT_CONFIG[timeoutType] || TIMEOUT_CONFIG.default });
-  return res.body;
-}
-
-async function httpPost(url, body = {}, timeout = 60000) {
-  const res = await httpRequestWithRetry(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-    timeout
-  });
-  return res.body;
-}
-
-// v11.9 P0：轻量音频可播性判定——Range 取前1KB，206/200音频即视为可播；410/403/超时一律视为死链
-async function isAudioPlayable(audioUrl, timeoutMs = 3000) {
-  if (!audioUrl || typeof audioUrl !== "string" || !HTTP_URL_REGEX.test(audioUrl)) return false;
-  try {
-    const res = await httpRequest(audioUrl, {
-      method: "GET",
-      headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
-      timeout: timeoutMs,
-      follow_max: 5
-    });
-    const ct = String(res.headers?.["content-type"] || "");
-    if (res.statusCode === 206) return true;
-    if (res.statusCode === 200 && /audio|octet|mpeg|mp3|flac|ogg|aac/i.test(ct)) return true;
-    return false;
-  } catch (e) {
-    return false; // 410 Gone/403/超时/网络错误 均判定不可播
-  }
-}
-
-// ============================================================
-// 第五部分：歌曲信息与匹配工具
-// ============================================================
-function normalizeQuality(quality) {
-  const q = String(quality || "").toLowerCase();
-  if (q === "128k") return "low";
-  if (q === "320k") return "standard";
-  if (q === "flac" || q === "flac24bit" || q === "24bit") return "lossless";
-  return "128k";
-}
-
-function selectQuality(requestedQuality, supportedQualities) {
-  const requested = String(requestedQuality || "128k").toLowerCase();
-  if (supportedQualities.includes(requested)) return requested;
-  const idx = QUALITY_PRIORITY.indexOf(requested);
-  const start = idx >= 0 ? idx : QUALITY_PRIORITY.length - 1;
-  for (let i = start; i < QUALITY_PRIORITY.length; i++) {
-    if (supportedQualities.includes(QUALITY_PRIORITY[i])) return QUALITY_PRIORITY[i];
-  }
-  for (let i = QUALITY_PRIORITY.length - 1; i >= 0; i--) {
-    if (supportedQualities.includes(QUALITY_PRIORITY[i])) return QUALITY_PRIORITY[i];
-  }
-  return supportedQualities[0] || "128k";
-}
-
-function qualityToNetease(quality) {
-  const q = String(quality || "128k").toLowerCase();
-  if (q === "flac" || q === "flac24bit" || q === "hires" || q === "master" || q === "atmos" || q === "24bit") return "lossless";
-  if (q === "320k" || q === "192k") return "exhigh";
-  return "standard";
-}
-
-function qualityToSuyinQQ(quality) {
-  const q = String(quality || "128k").toLowerCase();
-  if (q === "flac24bit") return "hires";
-  if (q === "192k") return "320k";
-  return QUALITY_TO_SUYIN_QQ_BR[q] ? q : "128k";
-}
-
-function getMobileUserAgent() {
-  return "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
-}
-
-function getSongId(songInfo) {
-  return (songInfo?.id || songInfo?.songmid || songInfo?.songId || songInfo?.hash || songInfo?.rid || songInfo?.mid || songInfo?.strMediaMid || songInfo?.mediaId || "").toString();
-}
-
-function getHashOrMid(songInfo) {
-  return songInfo?.hash ?? songInfo?.songmid ?? songInfo?.id ?? null;
-}
-
-function getQQSongId(songInfo) {
-  const mid = songInfo?.meta?.qq?.mid || songInfo?.meta?.mid || songInfo?.songmid ||
-    (typeof songInfo?.id === "string" && !/^\d+$/.test(songInfo.id) ? songInfo.id : null);
-  if (mid) return { type: "mid", value: mid };
-  const songid = songInfo?.meta?.qq?.songid || songInfo?.meta?.songid ||
-    (typeof songInfo?.id === "number" ? songInfo.id :
-      (typeof songInfo?.id === "string" && /^\d+$/.test(songInfo.id) ? Number(songInfo.id) : null));
-  if (songid) return { type: "songid", value: songid };
-  return null;
-}
-
-function normalizeSongInfo(raw) {
-  const id = raw?.id || raw?.vid ? String(raw.id || raw.vid) : "";
-  return {
-    id, songmid: id, hash: id,
-    name: raw?.name ? String(raw.name) : "未知歌曲",
-    singer: raw?.artists ? String(raw.artists) : "未知歌手",
-    albumName: raw?.album ? String(raw.album) : "",
-    duration: raw?.duration ? Math.floor(Number(raw.duration) / 1000) : 0,
-    pic: raw?.cover || raw?.pic ? String(raw.cover || raw.pic) : "",
-    _raw: raw || {}
-  };
-}
-
-function getFirstData(response) {
-  const data = response?.data;
-  if (Array.isArray(data)) return data[0] || null;
-  if (data && typeof data === "object" && data[0]) return data[0];
-  return null;
-}
-
-function normalizeKeyword(keyword) {
-  if (!keyword) return "";
-  return String(keyword)
-    .replace(/\([^)]*\)/g, "")
-    .replace(/\s+/g, "")
-    .replace(/[^\w\u4e00-\u9fa5]/g, "")
-    .trim()
-    .toLowerCase();
-}
-
-function titleMatch(a, b) {
-  const na = normalizeKeyword(a);
-  const nb = normalizeKeyword(b);
-  if (!na || !nb) return true;
-  return na.includes(nb) || nb.includes(na);
-}
-
-function durationMatch(dur1, dur2, threshold = 5) {
-  if (!dur1 || !dur2) return true;
-  return Math.abs(Number(dur1) - Number(dur2)) <= threshold;
-}
-
-function buildSearchKeywords(songInfo) {
-  const keywords = [];
-  const name = songInfo?.name || "";
-  const album = songInfo?.albumName || songInfo?.album || "";
-  const singer = songInfo?.singer || "";
-  if (name && album) {
-    const kw = normalizeKeyword(name + album);
-    if (kw) keywords.push({ keyword: kw, strict: true });
-  }
-  if (name && singer) {
-    const kw = normalizeKeyword(name + singer);
-    if (kw) keywords.push({ keyword: kw, strict: true });
-  }
-  if (name) {
-    const kw = normalizeKeyword(name);
-    if (kw) keywords.push({ keyword: kw, strict: false });
-  }
-  return keywords;
-}
-
-function songInfoMatch(responseData, songInfo) {
-  const song = responseData?.song || responseData?.data?.song || "";
-  const singer = responseData?.singer || responseData?.data?.singer || "";
-  const album = responseData?.album || responseData?.data?.album || "";
-  if (!titleMatch(song, songInfo?.name || "")) return false;
-  if (songInfo?.singer && singer && !titleMatch(singer, songInfo.singer)) return false;
-  if ((songInfo?.albumName || songInfo?.album) && album && !titleMatch(album, songInfo.albumName || songInfo.album)) return false;
-  return true;
-}
-
-function parseMessageSongInfo(message) {
-  if (!message) return null;
-  const result = {};
-  const lines = String(message).split("\n");
-  for (const line of lines) {
-    if (line.startsWith("歌名：")) result.song = line.replace("歌名：", "").trim();
-    if (line.startsWith("歌手：")) result.singer = line.replace("歌手：", "").trim();
-    if (line.startsWith("专辑：")) result.album = line.replace("专辑：", "").trim();
-  }
-  return result.song ? result : null;
-}
-
-function validateUrl(url, sourceName) {
-  if (!url || typeof url !== "string") throw new Error(`${ERROR_CODES.NOT_FOUND}: ${sourceName}返回空URL`);
-  if (!HTTP_URL_REGEX.test(url.trim())) throw new Error(`${ERROR_CODES.PARAM_ERROR}: ${sourceName}非法URL格式`);
-  return url;
-}
-
-// v11.8 P1：缓存 key 加入 songId 维度，避免同名不同版本冲突
-function buildCacheKey(prefix, songInfo, quality = "") {
-  const id = songInfo?.id || songInfo?.songmid || songInfo?.hash || songInfo?.rid || "";
-  const name = songInfo?.name || "";
-  const singer = songInfo?.singer || "";
-  const album = songInfo?.albumName || songInfo?.album || "";
-  return `${prefix}_${id}_${name}_${singer}_${album}_${quality}`;
-}
-
-// v11.8 P1：缓存值记录实际音质 {url, quality}，命中/过期兜底时校验
-function getCachedUrl(cacheKey) { return successCache.get(cacheKey); }
-function setCachedUrl(cacheKey, url, quality) { successCache.set(cacheKey, { url, quality: quality || "128k" }); }
-function setFailCached(failKey) { failCache.set(failKey, true); }
-
-// ============================================================
-// 第六部分：音源实现
-// ============================================================
-
-/* 网易云官方 outer 直连（免费歌302直链，固定128k，VIP/无版权歌404自动跳过） */
-async function wyOuterGetUrl(platform, songId, quality, songInfo) {
-  if (platform !== "wy") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 网易云官方仅支持wy平台`);
-  const id = songId ?? songInfo?.id ?? songInfo?.songmid;
-  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 网易云官方缺少歌曲ID`);
-  const url = WY_OUTER_API.replace("{id}", encodeURIComponent(String(id)));
-  const res = await httpRequestWithRetry(url, {
-    method: "GET",
-    headers: { "User-Agent": getMobileUserAgent() },
-    timeout: TIMEOUT_CONFIG.parse,
-    follow_max: 5
-  });
-  const ct = String(res.headers?.["content-type"] || "");
-  if (res.statusCode !== 200 || !/audio|octet|mpeg/i.test(ct)) {
-    throw new Error(`${ERROR_CODES.NOT_FOUND}: 网易云该歌曲不可试听(可能需VIP)，跳过`);
-  }
-  return res.url || url;
-}
-
-/* 酷我官方直连（自研：搜索 r.s → rid → convert_url，固定128k真实mp3，无第三方） */
-function kuwoUnescape(text) {
-  return String(text || "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\\u([0-9a-fA-F]{4})/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
-    .trim();
-}
-
-async function kuwoOfficialSearch(keyword, rn = 10) {
-  const url = `${KUWO_SEARCH_API}?client=kt&all=${encodeURIComponent(keyword)}&pn=0&rn=${rn}&ft=music&rformat=json&encoding=utf8`;
-  const res = await httpRequestWithRetry(url, {
-    method: "GET",
-    headers: { "User-Agent": getMobileUserAgent() },
-    timeout: TIMEOUT_CONFIG.search
-  });
-  const raw = typeof res.body === "string" ? res.body : String(res.body || "");
-  // 酷我返回 Python repr 风格(单引号)，清洗为 JSON
-  const cleaned = raw.replace(/'/g, '"');
-  let parsed = null;
-  try { parsed = JSON.parse(cleaned); } catch (e) { /* 解析失败走正则兜底 */ }
-  if (parsed && Array.isArray(parsed.abslist)) {
-    return parsed.abslist.map(item => ({
-      rid: String(item.MP3RID || "").replace("MP3_", ""),
-      name: kuwoUnescape(item.NAME),
-      singer: kuwoUnescape(item.ARTIST),
-      duration: Number(item.DURATION) || 0
-    })).filter(i => i.rid);
-  }
-  // 正则兜底
-  const items = [];
-  const blockRe = /\{'MP3RID':'MP3_(\d+)'/g;
-  let m;
-  while ((m = blockRe.exec(raw))) {
-    items.push({ rid: m[1], name: "", singer: "", duration: 0 });
-  }
-  return items;
-}
-
-async function kuwoOfficialConvert(rid) {
-  if (!rid) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 酷我官方缺少rid`);
-  const url = `${KUWO_CONVERT_API}?type=convert_url&rid=${encodeURIComponent(rid)}&format=mp3&response=url`;
-  const res = await httpRequestWithRetry(url, {
-    method: "GET",
-    headers: { "User-Agent": getMobileUserAgent() },
-    timeout: TIMEOUT_CONFIG.parse
-  });
-  const text = typeof res.body === "string" ? res.body.trim() : String(res.body || "").trim();
-  if (!text || text === "refuse request!" || !HTTP_URL_REGEX.test(text)) {
-    throw new Error(`${ERROR_CODES.NOT_FOUND}: 酷我官方convert_url未返回链接`);
-  }
-  return text;
-}
-
-async function kuwoOfficialGetUrl(platform, songId, quality, songInfo) {
-  if (platform !== "kw") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 酷我官方仅支持kw平台`);
-  if (!songInfo?.name) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 酷我官方需要歌曲名`);
-  const cacheKey = buildCacheKey("kwoff", songInfo, "128k");
-  const cached = getCachedUrl(cacheKey);
-  if (cached && cached.url) return cached.url;
-  const targetName = normalizeKeyword(songInfo.name);
-  const targetSinger = normalizeKeyword(songInfo.singer);
-  const items = await kuwoOfficialSearch(`${songInfo.name} ${songInfo.singer || ""}`.trim(), 10);
-  if (!items.length) throw new Error(`${ERROR_CODES.NOT_FOUND}: 酷我官方搜索无结果`);
-  // 匹配优先级：歌名精确 → 歌名包含 → 第一首；歌手/时长辅助校验
-  let match = null;
-  for (const item of items) {
-    if (normalizeKeyword(item.name) === targetName) { match = item; break; }
-  }
-  if (!match) {
-    for (const item of items) {
-      const n = normalizeKeyword(item.name);
-      if (n && n.includes(targetName)) { match = item; break; }
-    }
-  }
-  if (!match) match = items[0];
-  const url = await kuwoOfficialConvert(match.rid);
-  setCachedUrl(cacheKey, url, "128k");
-  return url;
-}
-
-/* ikun 服务器源（需卡密，默认关闭；填入 IKUN_API_KEY 并开启开关后生效） */
-async function ikunGetUrl(platform, songId, quality, songInfo) {
-  if (!IKUN_API_KEY) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: ikun未配置卡密`);
-  if (platform !== "kw" && platform !== "wy") throw new Error(`${ERROR_CODES.PARAM_ERROR}: ikun仅支持kw/wy平台`);
-  const id = songInfo?.hash ?? songInfo?.songmid ?? songId;
-  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: ikun缺少歌曲ID`);
-  const url = `${IKUN_API}/url?source=${encodeURIComponent(platform)}&songId=${encodeURIComponent(id)}&quality=${encodeURIComponent(quality || "128k")}`;
-  const res = await httpRequestWithRetry(url, {
-    method: "GET",
-    headers: { "Content-Type": "application/json", "User-Agent": getMobileUserAgent(), "X-Request-Key": IKUN_API_KEY },
-    timeout: TIMEOUT_CONFIG.parse,
-    follow_max: 5
-  });
-  const body = res.body;
-  if (!body || typeof body !== "object" || Number.isNaN(Number(body.code))) throw new Error(`${ERROR_CODES.SERVER_ERROR}: ikun返回无效`);
-  const code = Number(body.code);
-  if (code === 200 && body.url) return body.url;
-  if (code === 403) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: ikun卡密失效/鉴权失败`);
-  if (code === 429) throw new Error(`${ERROR_CODES.RATE_LIMIT}: ikun请求过频`);
-  throw new Error(`${ERROR_CODES.NOT_FOUND}: ikun ${body.message || "获取URL失败"}`);
-}
-
-/* GD Studio（v11.8接入：仅wy，br=999真实flac/br=320 320k/br=128 128k；限5min50次，仅用于wy高音质链，高音质优先、不进128k兜底竞速） */
-async function gdWyGetUrl(platform, songId, quality, songInfo) {
-  if (platform !== "wy") throw new Error(`${ERROR_CODES.PARAM_ERROR}: GD Studio仅支持网易云`);
-  const id = songId ?? songInfo?.id;
-  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 缺少wy songId`);
-  const q = String(quality || "flac").toLowerCase();
-  const gdBrMap = { "128k": "128", "192k": "320", "320k": "320", flac: "999", flac24bit: "999", hires: "999" };
-  const br = gdBrMap[q] || "320";
-  const url = `${GD_API}&types=url&source=netease&id=${encodeURIComponent(id)}&br=${br}`;
-  const res = await httpRequestWithRetry(url, {
-    method: "GET",
-    headers: { "User-Agent": "LX-Music-Mobile", Accept: "application/json" },
-    timeout: TIMEOUT_CONFIG.parse
-  });
-  const body = res.body;
-  if (!body || typeof body !== "object" || !body.url) throw new Error((body && body.message) || `${ERROR_CODES.NOT_FOUND}: GD Studio未返回可用URL`);
-  return body.url;
-}
-
-/* 星海备（实测域名不可解析，默认关闭，保留函数便于恢复） */
-async function xinghaiBackupGetUrl(platform, songId, quality, songInfo) {
-  const source = PLATFORM_TO_XINGHAI_BACKUP[platform];
-  if (!source) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 星海备不支持该平台`);
-  const id = songId ?? getHashOrMid(songInfo);
-  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 缺少songId`);
-  const selectedQuality = selectQuality(quality, ["128k", "320k"]);
-  return `${XINGHAI_BACKUP_API}?source=${encodeURIComponent(source)}&id=${encodeURIComponent(id)}&type=url&br=${encodeURIComponent(selectedQuality)}`;
-}
-
-/* 星海后端主域聚合（v11.8：仅 kw、仅128k；code==200→url；wy签名URL本机403故不支持wy） */
-function xinghaiBackendToken() {
-  try {
-    const payload = {
-      device_id: 'lx-' + Math.random().toString(36).substring(2, 10),
-      ip: '0.0.0.0',
-      timestamp: Math.floor(Date.now() / 1000),
-      random: Math.random().toString(36).substring(2, 12)
-    };
-    if (globalThis.lx?.utils?.buffer?.from) {
-      const buf = globalThis.lx.utils.buffer.from(JSON.stringify(payload), 'utf-8');
-      return globalThis.lx.utils.buffer.bufToString(buf, 'base64');
-    }
-    return btoa(JSON.stringify(payload));
-  } catch (e) {
-    return '';
-  }
-}
-async function xinghaiBackendGetUrl(platform, songId, quality, songInfo) {
-  if (platform !== "kw") {
-    throw new Error(`${ERROR_CODES.PARAM_ERROR}: 星海后端主域仅接入kw(wy签名URL本机403疑绑定后端出口IP，需家庭宽带自验后再开)`);
-  }
-  // 仅128k可用；高音质请求在此直接失败，让上层降级到下一级音质/下一源
-  if (String(quality || "128k").toLowerCase() !== "128k") {
-    throw new Error(`${ERROR_CODES.NOT_FOUND}: 星海后端仅支持kw 128k，高音质跳过`);
-  }
-  const id = songId ?? getHashOrMid(songInfo) ?? "1";
-  const params = {
-    source: "kw",
-    name: songInfo?.name || '',
-    singer: songInfo?.singer || '',
-    songmid: id,
-    interval: songInfo?.interval || songInfo?.duration || '',
-    albumName: songInfo?.albumName || songInfo?.album || '',
-    quality: '128k'
-  };
-  const query = Object.keys(params).map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join('&');
-  const res = await httpRequestWithRetry(`${XINGHAI_BACKEND_API}?${query}`, {
-    method: "GET",
-    headers: {
-      "X-Token": xinghaiBackendToken(),
-      "X-Client": "lx-aggregate/11.7",
-      "User-Agent": "LX-Music-Mobile"
-    },
-    timeout: TIMEOUT_CONFIG.parse
-  });
-  const body = res.body;
-  if (!body || typeof body !== "object") throw new Error(`${ERROR_CODES.SERVER_ERROR}: 星海后端返回无效`);
-  if (Number(body.code) !== 200 || !body.url) throw new Error(body.msg || `${ERROR_CODES.NOT_FOUND}: 星海后端无可用链接`);
-  return body.url;
-}
-
-/* Huibq（实测仅酷我真实，其他平台假兜底，默认关闭） */
-async function huibqGetUrl(platform, songId, quality, songInfo) {
-  if (!HUIBQ_API || !HUIBQ_REQUEST_KEY) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: Huibq未配置`);
-  const songIdVal = songInfo?.hash ?? songInfo?.songmid ?? songId;
-  if (!songIdVal) throw new Error(`${ERROR_CODES.PARAM_ERROR}: Huibq缺少ID`);
-  const selectedQuality = selectQuality(quality, ["128k", "320k"]);
-  const url = `${HUIBQ_API}/url/${platform}/${encodeURIComponent(songIdVal)}/${encodeURIComponent(selectedQuality)}`;
-  const res = await httpRequestWithRetry(url, {
-    method: "GET",
-    headers: { "Content-Type": "application/json", "User-Agent": getMobileUserAgent(), "X-Request-Key": HUIBQ_REQUEST_KEY },
-    timeout: TIMEOUT_CONFIG.parse
-  });
-  const body = res.body;
-  if (!body || typeof body !== "object" || Number.isNaN(Number(body.code))) throw new Error(`${ERROR_CODES.SERVER_ERROR}: Huibq返回无效`);
-  if (Number(body.code) !== 0 || !body.url) throw new Error(body.msg || `${ERROR_CODES.NOT_FOUND}: Huibq未返回URL`);
-  return body.url;
-}
-
-/* 聆川（未配置，默认关闭） */
-async function lingchuanGetUrl(platform, songId, quality, songInfo) {
-  if (!LINGCHUAN_API) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: 聆川未配置`);
-  const hashOrMid = songInfo?.hash ?? songInfo?.songmid;
-  if (!hashOrMid) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 聆川缺少hash/songmid`);
-  const selectedQuality = selectQuality(quality, ["320k", "128k"]);
-  const url = `${LINGCHUAN_API}/url?source=${encodeURIComponent(platform)}&songId=${encodeURIComponent(hashOrMid)}&quality=${encodeURIComponent(selectedQuality)}`;
-  const res = await httpRequestWithRetry(url, {
-    method: "GET",
-    headers: { "Content-Type": "application/json", "User-Agent": getMobileUserAgent() },
-    follow_max: 5,
-    timeout: TIMEOUT_CONFIG.parse
-  });
-  const body = res.body;
-  if (!body || typeof body !== "object" || Number.isNaN(Number(body.code))) throw new Error(`${ERROR_CODES.SERVER_ERROR}: 聆川返回无效`);
-  if (Number(body.code) !== 200 || !body.url) throw new Error(body.message || `${ERROR_CODES.NOT_FOUND}: 聆川未返回URL`);
-  return body.url;
-}
-
-/* 溯音QQ（实测-403维护中，默认关闭） */
-async function suyinQQGetUrl(songInfo, quality) {
-  const qqId = getQQSongId(songInfo);
-  if (!qqId) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音QQ缺少songmid/id`);
-  const normalizedQuality = qualityToSuyinQQ(quality);
-  const startBr = QUALITY_TO_SUYIN_QQ_BR[normalizedQuality] || QUALITY_TO_SUYIN_QQ_BR["128k"];
-  const brList = [startBr, 4, 5, 7]
-    .filter((val, idx, arr) => arr.indexOf(val) === idx && val >= startBr)
-    .sort((a, b) => a - b);
-  let lastError = null;
-  for (const br of brList) {
-    try {
-      const reqParams = { key: SUYIN_QQ_KEY, type: "json", br, n: 1 };
-      if (qqId.type === "mid") reqParams.mid = qqId.value;
-      else reqParams.songid = qqId.value;
-      const res = await httpGet(SUYIN_QQ_API, reqParams, 'parse');
-      if (res?.music) return res.music;
-      if (res?.url) return res.url;
-      if (res?.message) {
-        const match = String(res.message).match(/音频链接[：:](.+?)(?:\n|$)/);
-        if (match && match[1]) return match[1].trim();
-      }
-      throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音QQ未找到音频链接`);
-    } catch (e) { lastError = e; }
-  }
-  throw lastError || new Error(`${ERROR_CODES.NOT_FOUND}: 溯音QQ全部音质尝试失败`);
-}
-
-/* 溯音163（免费歌真实128k直链，VIP歌url:null自动跳过，默认开启） */
-async function suyin163GetUrl(songInfo) {
-  const id = songInfo?.songmid || songInfo?.id;
-  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音163缺少songmid/id`);
-  const res = await httpGet(SUYIN_163_API, { id }, 'parse');
-  if (res?.code === 0 && res?.data) {
-    const item = Array.isArray(res.data) ? res.data[0] : res.data;
-    if (item?.url) return item.url;
-  }
-  throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音163获取失败`);
-}
-
-/* 溯音酷我（实测可用：核心音源 + 全平台兜底，支持flac/320k/128k） */
-async function suyinKuwoSearch(keyword, br, songInfo = null) {
-  const res = await httpGet(SUYIN_KUWO_API, { msg: keyword, n: 1, br }, 'parse');
-  if (res?.data?.url) {
-    if (songInfo && !songInfoMatch(res, songInfo)) throw new Error(`${ERROR_CODES.MISMATCH}: 溯音酷我歌曲信息不匹配`);
-    return res.data.url;
-  }
-  if (res?.message) {
-    const match = String(res.message).match(/音乐链接[：:](\S+)/);
-    if (match && match[1]) {
-      if (songInfo) {
-        const parsed = parseMessageSongInfo(res.message);
-        if (parsed && !songInfoMatch(parsed, songInfo)) throw new Error(`${ERROR_CODES.MISMATCH}: 溯音酷我歌曲信息不匹配`);
-      }
-      return match[1];
-    }
-  }
-  throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音酷我未找到链接`);
-}
-
-async function suyinKuwoGetUrl(songInfo, quality) {
-  if (!songInfo?.name) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音酷我需要歌曲名`);
-  const cacheKey = buildCacheKey("kw", songInfo, quality);
-  const cached = getCachedUrl(cacheKey);
-  if (cached && cached.url) return cached.url;
-  const selectedQuality = selectQuality(quality, ["flac", "320k", "128k"]);
-  const br = QUALITY_TO_KUWO_BR[selectedQuality] || 1;
-  const keywords = buildSearchKeywords(songInfo);
-  let lastError = null;
-  for (const item of keywords) {
-    try {
-      const url = await suyinKuwoSearch(item.keyword, br, item.strict ? songInfo : null);
-      if (url) {
-        // v11.9 P0：解析出的酷我CDN链接必须Range可播，否则视为签名过期死链(410)，不缓存、不计成功，继续下一源
-        if (!await isAudioPlayable(url, 2500)) {
-          throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音酷我签名URL已过期(CDN 410)，不可播`);
-        }
-        setCachedUrl(cacheKey, url, selectedQuality);
-        return url;
-      }
-    } catch (e) { lastError = e; }
-  }
-  throw lastError || new Error(`${ERROR_CODES.NOT_FOUND}: 溯音酷我失败`);
-}
-
-/* 溯音咪咕（实测502，默认关闭） */
-async function suyinMiguGetUrl(songInfo) {
-  if (!songInfo?.name) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音咪咕需要歌曲名`);
-  const cacheKey = buildCacheKey("mg", songInfo);
-  const cached = getCachedUrl(cacheKey);
-  if (cached && cached.url) return cached.url;
-  const keywords = buildSearchKeywords(songInfo);
-  let lastError = null;
-  for (const item of keywords) {
-    try {
-      const res = await httpGet(SUYIN_MIGU_API, { gm: item.keyword, n: 1, num: 1, type: "json" }, 'parse');
-      if (res?.code === 200 && res?.musicInfo) {
-        if (item.strict && !songInfoMatch(res, songInfo)) throw new Error(`${ERROR_CODES.MISMATCH}: 溯音咪咕歌曲信息不匹配`);
-        setCachedUrl(cacheKey, res.musicInfo, "128k");
-        return res.musicInfo;
-      }
-    } catch (e) { lastError = e; }
-  }
-  throw lastError || new Error(`${ERROR_CODES.NOT_FOUND}: 溯音咪咕失败`);
-}
-
-/* 溯音统一入口 */
-async function suyinGetUrl(platform, songId, quality, songInfo) {
-  switch (platform) {
-    case "tx": return suyinQQGetUrl(songInfo, quality);
-    case "wy": return suyin163GetUrl(songInfo);
-    case "kw": return suyinKuwoGetUrl(songInfo, quality);
-    case "mg": return suyinMiguGetUrl(songInfo);
-    default: throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音不支持该平台`);
-  }
-}
-
-/* 长青SVIP（v11.9实测仅kw恢复：302→car-er.kuwo.cn新鲜mp3；wy/tx/kg/mg仍403/401/404，不可接） */
-async function changqingGetUrl(platform, songId, quality, songInfo) {
-  if (platform !== "kw") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 长青今日仅kw恢复(其余平台仍403/401/404)`);
-  const id = getPlatformSongId(platform, songInfo);
-  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 长青缺少kw rid`);
-  // 仅128k测通，固定standard级别，忽略请求音质
-  const target = CHANGQING_URL_TEMPLATES.kw.replace("{id}", encodeURIComponent(String(id))).replace("{level}", encodeURIComponent("standard"));
-  // v11.9：跟随302取car-er.kuwo.cn新鲜mp3直链（Range轻量校验，不下载全曲）
-  const res = await httpRequestWithRetry(target, {
-    method: "GET",
-    headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
-    timeout: TIMEOUT_CONFIG.parse,
-    follow_max: 5
-  });
-  const finalUrl = res.url || target;
-  if (!HTTP_URL_REGEX.test(finalUrl) || /kw\.php/.test(finalUrl)) {
-    throw new Error(`${ERROR_CODES.NOT_FOUND}: 长青kw未跟随到音频直链`);
-  }
-  return finalUrl;
-}
-
-/* 念心SVIP（v11.9实测仅kw恢复：302→car-er.kuwo.cn新鲜mp3；其余平台仍404，不可接） */
-async function nianxinGetUrl(platform, songId, quality, songInfo) {
-  if (platform !== "kw") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 念心今日仅kw恢复(其余平台仍404)`);
-  const id = getPlatformSongId(platform, songInfo);
-  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 念心缺少kw rid`);
-  const target = NIANXIN_URL_TEMPLATES.kw.replace("{id}", encodeURIComponent(String(id))).replace("{level}", encodeURIComponent("standard"));
-  const res = await httpRequestWithRetry(target, {
-    method: "GET",
-    headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
-    timeout: TIMEOUT_CONFIG.parse,
-    follow_max: 5
-  });
-  const finalUrl = res.url || target;
-  if (!HTTP_URL_REGEX.test(finalUrl) || /nxinxz\.com/.test(finalUrl)) {
-    throw new Error(`${ERROR_CODES.NOT_FOUND}: 念心kw未跟随到音频直链`);
-  }
-  return finalUrl;
-}
-
-function getPlatformSongId(platform, songInfo) {
-  if (platform === "kg") return songInfo?.hash || songInfo?.songmid || songInfo?.id || songInfo?.rid || songInfo?.mid || null;
-  if (platform === "tx") {
-    const qqId = getQQSongId(songInfo);
-    if (qqId?.value) return qqId.value;
-  }
-  return songInfo?.songmid || songInfo?.id || songInfo?.songId || songInfo?.rid || songInfo?.hash || null;
-}
-
-// ============================================================
-// 第七部分：音源注册表 + 调度（源级音质过滤 + 竞速回退 + 6s整体超时）
-// ============================================================
-// v11.8 P0-1：每个源标注 maxQuality 真实能力；buildSourceChain 按请求音质过滤，杜绝128k源冒充flac竞速
-const SOURCE_HANDLERS = {
-  gdWy: { id: "gdWy", name: "GD Studio(网易)", fn: gdWyGetUrl, maxQuality: "flac" },
-  wyOuter: { id: "wyOuter", name: "网易云官方", fn: wyOuterGetUrl, maxQuality: "128k" },
-  kuwoOfficial: { id: "kuwoOfficial", name: "酷我官方直连", fn: kuwoOfficialGetUrl, maxQuality: "128k" },
-  ikun: { id: "ikun", name: "ikun", fn: ikunGetUrl, maxQuality: "flac" },
-  xinghaiBackup: { id: "xinghaiBackup", name: "星海备", fn: xinghaiBackupGetUrl, maxQuality: "128k" },
-  xinghaiBackend: { id: "xinghaiBackend", name: "星海后端", fn: xinghaiBackendGetUrl, maxQuality: "128k" },
-  huibq: { id: "huibq", name: "Huibq", fn: huibqGetUrl, maxQuality: "320k" },
-  lingchuan: { id: "lingchuan", name: "聆川", fn: lingchuanGetUrl, maxQuality: "320k" },
-  suyinQQ: { id: "suyinQQ", name: "溯音QQ", fn: (platform, songId, quality, songInfo) => suyinGetUrl("tx", songId, quality, songInfo), maxQuality: "flac" },
-  suyin163: { id: "suyin163", name: "溯音163", fn: (platform, songId, quality, songInfo) => suyinGetUrl("wy", songId, quality, songInfo), maxQuality: "128k" },
-  suyinKuwo: { id: "suyinKuwo", name: "溯音酷我", fn: (platform, songId, quality, songInfo) => suyinKuwoGetUrl(songInfo, quality), maxQuality: "flac" },
-  suyinMigu: { id: "suyinMigu", name: "溯音咪咕", fn: (platform, songId, quality, songInfo) => suyinGetUrl("mg", songId, quality, songInfo), maxQuality: "flac" },
-  changqingVip: { id: "changqingVip", name: "长青kw", fn: changqingGetUrl, maxQuality: "128k" },
-  nianxinVip: { id: "nianxinVip", name: "念心kw", fn: nianxinGetUrl, maxQuality: "128k" }
-};
-
-// 构建音源链：按平台 + 请求音质过滤源能力（maxQuality >= 请求音质），高音质源在前
-function buildSourceChain(platform, quality) {
-  const chain = [];
-  const t = runtimeToggles;
-  const q = String(quality || "128k").toLowerCase();
-  const canDo = (h) => qualityRank(h.maxQuality) >= qualityRank(q);
-  const push = (h) => { if (h && canDo(h)) chain.push(h); };
-
-  if (platform === "kw") {
-    // 高音质(flac/320k)：只有溯音酷我；128k：溯音酷我 + 星海后端 + 酷我官方 + 长青 + 念心 多源竞速兜底
-    if (t.suyinKuwo) push(SOURCE_HANDLERS.suyinKuwo);
-    if (t.xinghaiBackend) push(SOURCE_HANDLERS.xinghaiBackend);
-    if (t.kuwoOfficial) push(SOURCE_HANDLERS.kuwoOfficial);
-    // v11.9：长青/念心 kw 128k，排在现有稳定源之后
-    if (t.changqingVip) push(SOURCE_HANDLERS.changqingVip);
-    if (t.nianxinVip) push(SOURCE_HANDLERS.nianxinVip);
-    if (t.ikun) push(SOURCE_HANDLERS.ikun);
-  }
-  if (platform === "wy") {
-    // 高音质(flac/320k)：GD Studio 优先(高音质补充)，suyinKuwo 搜索兜底；
-    // 128k：suyin163 + wyOuter 官方直连优先（GD Studio 不进128k链，省配额）
-    if (t.gdWy && (q === "flac" || q === "flac24bit" || q === "320k" || q === "hires")) push(SOURCE_HANDLERS.gdWy);
-    if (t.suyin163) push(SOURCE_HANDLERS.suyin163);
-    if (t.wyOuter) push(SOURCE_HANDLERS.wyOuter);
-    if (t.ikun) push(SOURCE_HANDLERS.ikun);
-  }
-  // 全平台兜底（kw 已在上面 push，这里其余平台追加）
-  if (t.suyinKuwo && platform !== "kw") push(SOURCE_HANDLERS.suyinKuwo);
-  // 其他平台/备用源
-  if (t.suyinQQ && platform === "tx") push(SOURCE_HANDLERS.suyinQQ);
-  if (t.suyinMigu && platform === "mg") push(SOURCE_HANDLERS.suyinMigu);
-  if (t.xinghaiBackup && platform !== "kg") push(SOURCE_HANDLERS.xinghaiBackup);
-  // 长青/念心已在 kw 块内按 kw-only 顺序 push（maxQuality=128k，仅进kw 128k链）
-  if (t.huibq) push(SOURCE_HANDLERS.huibq);
-  if (t.lingchuan) push(SOURCE_HANDLERS.lingchuan);
-  return chain;
-}
-
-function sortChainByHealth(chain) {
-  return chain.slice().sort((a, b) => {
-    const sa = getSourceStats(a.id);
-    const sb = getSourceStats(b.id);
-    const rateDiff = sb.successRate - sa.successRate;
-    if (Math.abs(rateDiff) > 0.05) return rateDiff;
-    return sa.avgTime - sb.avgTime;
-  });
-}
-
-function raceFirst(promises) {
-  return new Promise((resolve, reject) => {
-    let remaining = promises.length;
-    let lastError = null;
-    for (const p of promises) {
-      Promise.resolve(p).then(resolve, e => {
-        lastError = e;
-        if (--remaining === 0) reject(lastError);
-      });
-    }
-  });
-}
-
-async function wrapExecute(handler, platform, songInfo, quality) {
-  if (!canExecute(handler.id)) {
-    throw new Error(`${ERROR_CODES.RATE_LIMIT}: 音源[${handler.name}]已熔断`);
-  }
-  const startTime = Date.now();
-  try {
-    const url = await handler.fn(platform, getHashOrMid(songInfo), quality, songInfo);
-    recordSuccess(handler.id, Date.now() - startTime);
-    const finalUrl = validateUrl(url, handler.name);
-    logInfo(`[${handler.name}] 解析成功: ${songInfo?.name || ""} 音质[${quality || "128k"}]`);
-    return finalUrl;
-  } catch (e) {
-    recordFailure(handler.id);
-    throw e;
-  }
-}
-
-// v11.8 P0-5：fallbackRace 加 6s 整体超时；超时后继续 rest 串行
-async function fallbackRace(chain, platform, songInfo, quality) {
-  if (chain.length === 1) {
-    return wrapExecute(chain[0], platform, songInfo, quality);
-  }
-  const firstBatch = chain.slice(0, 3);
-  const rest = chain.slice(3);
-  const errors = [];
-  let timeoutHandle;
-  const overallTimeout = new Promise((_, rej) => {
-    timeoutHandle = setTimeout(() => rej(new Error(`RACE_TIMEOUT:${RACE_OVERALL_TIMEOUT_MS}ms整体超时`)), RACE_OVERALL_TIMEOUT_MS);
-  });
-  try {
-    const winner = await Promise.race([
-      raceFirst(firstBatch.map(h => wrapExecute(h, platform, songInfo, quality))),
-      overallTimeout
-    ]);
-    clearTimeout(timeoutHandle);
-    return winner;
-  } catch (e) { errors.push(e.message); }
-  for (const handler of rest) {
-    try {
-      return await wrapExecute(handler, platform, songInfo, quality);
-    } catch (e) { errors.push(`${handler.name}: ${e.message}`); }
-  }
-  throw new Error(errors.join("; "));
-}
-
-// v11.8 P0-4：请求音质放首位，再按 QUALITY_PRIORITY 向下降级，截到≤3级；flac24bit/192k不再被短路
-function buildQualityChain(requested) {
-  const req = String(requested || "flac").toLowerCase();
-  if (QUALITY_FIRST) {
-    const chain = [req];
-    const idx = QUALITY_PRIORITY.indexOf(req);
-    if (idx >= 0) {
-      for (let i = idx + 1; i < QUALITY_PRIORITY.length && chain.length < 3; i++) {
-        chain.push(QUALITY_PRIORITY[i]);
-      }
-    } else {
-      for (const q of ["flac", "320k", "128k"]) {
-        if (!chain.includes(q) && chain.length < 3) chain.push(q);
-      }
-    }
-    return chain;
-  }
-  const req2 = String(requested || "128k").toLowerCase();
-  const idx2 = QUALITY_PRIORITY.indexOf(req2);
-  const start = idx2 >= 0 ? idx2 : QUALITY_PRIORITY.length - 1;
-  const chain = [];
-  for (let i = start; i < QUALITY_PRIORITY.length; i++) {
-    chain.push(QUALITY_PRIORITY[i]);
-  }
-  if (!chain.includes(req2)) chain.unshift(req2);
-  return chain;
-}
-
-async function getUrlWithFallback(platform, songInfo, quality) {
-  if (!platform || typeof platform !== "string" || !PLATFORM_QUALITIES[platform]) {
-    throw new Error(`${ERROR_CODES.PARAM_ERROR}: 无效的平台参数`);
-  }
-  if (!songInfo || typeof songInfo !== "object") {
-    throw new Error(`${ERROR_CODES.PARAM_ERROR}: 无效的歌曲信息`);
-  }
-
-  const cacheKey = buildCacheKey(platform, songInfo, quality);
-
-  // 1. 成功缓存命中（缓存值带实际音质）
-  const cached = getCachedUrl(cacheKey);
-  if (cached && cached.url) return cached.url;
-
-  // 2. 失败缓存命中
-  const failKey = buildCacheKey(`fail_${platform}`, songInfo, quality);
-  if (failCache.get(failKey)) {
-    throw new Error(`${ERROR_CODES.NOT_FOUND}: 该请求5分钟内已知失败，跳过`);
-  }
-
-  const errors = [];
-
-  // 3. 音质降级链（请求音质首位→向下降级；链内按源能力过滤，末级必有源）
-  const qualityChain = buildQualityChain(quality || (QUALITY_FIRST ? "flac" : "128k"));
-  for (const q of qualityChain) {
-    const selectedQuality = selectQuality(q, PLATFORM_QUALITIES[platform]);
-    const chain = sortChainByHealth(buildSourceChain(platform, selectedQuality));
-    if (!chain.length) {
-      errors.push(`[${q}] 无可用音源`);
-      continue;
-    }
-    try {
-      const url = await fallbackRace(chain, platform, songInfo, selectedQuality);
-      setCachedUrl(cacheKey, url, selectedQuality); // v11.8：记录实际音质
-      return url;
-    } catch (e) {
-      errors.push(`[${q}] ${e.message}`);
-    }
-  }
-
-  // 4. 过期缓存兜底：仅当过期记录的实际音质不低于请求音质时才返回（防128k冒充flac）
-  if (successCache.hasExpired(cacheKey)) {
-    const expired = successCache.getExpired(cacheKey);
-    if (expired && expired.url) {
-      if (qualityRank(expired.quality || "128k") >= qualityRank(quality)) {
-        logWarn(`全部音源失败，返回过期缓存兜底(缓存音质${expired.quality}, 请求${quality})`);
-        return expired.url;
-      }
-      logWarn(`过期缓存音质(${expired.quality})低于请求(${quality})，不兜底`);
-    }
-  }
-
-  // 5. 记录失败缓存
-  setFailCached(failKey);
-  throw new Error(`${ERROR_CODES.NOT_FOUND}: 所有源均失败 [${errors.join(" | ")}]`);
-}
-
-// ============================================================
-// 第八部分：音源配置上报 + 事件监听（洛雪官方协议）
-// ============================================================
-const sourceConfig = {};
-const PLATFORM_NAMES = {
-  wy: "网易云音乐", tx: "QQ音乐", kw: "酷我音乐", kg: "酷狗音乐", mg: "咪咕音乐"
-};
-Object.keys(PLATFORM_QUALITIES).forEach(platform => {
-  sourceConfig[platform] = {
-    name: PLATFORM_NAMES[platform],
-    type: "music",
-    actions: ["musicUrl"],
-    qualitys: REPORT_QUALITIES[platform] || ["128k"] // v11.8 P0-6：按真实能力裁剪
-  };
-});
-
-on(EVENT_NAMES.request, ({ action, source, info }) => {
-  if (action !== "musicUrl") {
-    return Promise.reject(new Error(`${ERROR_CODES.PARAM_ERROR}: action not support`));
-  }
-  if (!info?.musicInfo) {
-    return Promise.reject(new Error(`${ERROR_CODES.PARAM_ERROR}: 请求参数不完整`));
-  }
-  return getUrlWithFallback(source, info.musicInfo, info.type || (QUALITY_FIRST ? "flac" : "128k"))
-    .catch(err => Promise.reject(err));
-});
-
-send(EVENT_NAMES.inited, {
-  status: true,
-  openDevTools: false,
-  sources: sourceConfig
-});
-
-logInfo(`豆包定制聚合音源 v11.11 已加载，上报 ${Object.keys(sourceConfig).length} 个音源；溯音酷我128k恢复·kw五路兜底满编；探测歌曲池轮换(晴天/海阔天空/稻香)防风控；v11.10双音质分域探测/音质校验/音质优先均保留`);
-
-// 启动健康探测（全自动自愈）
-startHealthCheck();
-
-      }).call(sb, lx, sb, sb, sb, sb, sb.console);
-    } catch (e) { st.handler = null; }
-  })();
-  (function () {
-    var st = { m: MEMBERS[2], handler: null, sources: null };
-    states.push(st);
-    var lx = makeFacade(st);
-    var sb = makeSandbox(lx);
-    try {
-      (function (lx, window, self, global, globalThis, console) {
 /*
  * @name fish_music
  * @description 交流群组:https://t.me/yus_share
@@ -1940,8 +614,8 @@ startHealthCheck();
 
   // ==================== 云更新（构建期注入） ====================
   var CLOUD_CHANNELS = ["https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/","https://cdn.jsdelivr.net/gh/moxi5445/lx-music-cloud@main/","https://fastly.jsdelivr.net/gh/moxi5445/lx-music-cloud@main/","https://gh-proxy.com/https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/","https://ghproxy.net/https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/"];
-  var CLOUD_VERSION = 202612222300;
-  var CLOUD_VERSION_TEXT = "2026-12-22 23:00:08";
+  var CLOUD_VERSION = 202612230700;
+  var CLOUD_VERSION_TEXT = "2026-12-23 07:00:12";
   var CLOUD_UPDATE_URL = "https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/lx-cloud.js";
 
   function cloudHttpGet(u, ms) {
@@ -7241,6 +5915,1332 @@ startHealthCheck();
 /*__CLOUD_REFRESH__*/
 })();
 ,_0x42bd1c:0xc7e,_0x321241:0x56a,_0x4ac0f3:0x8f6,_0xb6f769:0x782,_0x564c0d:'%pWN',_0xd23a0d:0xdf5,_0x48cc80:0xef3,_0x34108e:0xacb,_0x25de84:0x705,_0x445ea7:'POKC',_0x3838a7:0x694,_0x3e996e:0xba0,_0x39f39a:0xaa9,_0x25aa32:0x9af,_0x62b519:0x89b,_0x15d32f:0x9fb,_0x2541a4:0xa13,_0x5251e2:0xc12,_0x5cccc4:'RJhZ',_0x1e3a5a:0xd,_0xd04d30:'siRr',_0x3fd40b:0x164,_0x52758d:0x616,_0x2e65a8:0x333,_0x36cce3:0x89d,_0x23579e:0x4b2,_0x4e31c8:'m7AW',_0x5425f6:0x795,_0x542002:0x8a4,_0x75b80a:0xf18,_0x2593d6:0xaac,_0x3a5a4c:0xd11,_0x3734c0:0x7c8,_0x5c790d:'^CIw',_0x4e50dd:'Q$mb',_0x390ba9:0x60c,_0x324c76:0x79e,_0x4cd546:0xaac,_0x16da45:0x8fb,_0x225065:0x5f8,_0x30423d:'wQRP',_0x518116:0x61a,_0x154abd:0x61d,_0x480164:0x1cd,_0x69bdbe:0x6dc,_0xbc9a6b:0x756,_0x27d427:0xb2d,_0x31d2d0:0x57d,_0x19e1a5:'S#c8',_0x3c5da6:0x300,_0x3ab906:0x18f,_0x5746bd:'#QgK',_0x32d425:0x636,_0x23b9ad:0x23a,_0x3f2f12:0x785,_0x5de7b8:0x68b,_0x11acee:0x29d,_0x3263e4:0x8ab,_0x481977:'3x[z',_0x4fd8d8:0x151,_0x43ae3b:'lh1f',_0x274e4b:0x195,_0x1d306a:0x1b7,_0x3f3fee:0x11e,_0x3791bd:0xd3a,_0x33de90:0xc4e,_0x5bd1b1:0xa4c,_0x1d35dc:'(JfH',_0x1d5730:0xb9c,_0x2173e2:'w%0h',_0x5b8ca8:0x567,_0x222db3:0xc06,_0x13e259:0x994,_0x104276:0xd61,_0x25a3cf:0x5df,_0x4192ab:'TF*7',_0x1e18f1:0x3a2,_0x3ffd97:0x8d0,_0x3091a2:0x506,_0x195c88:0x598,_0x29f338:0x407,_0x2297b9:'4wnA',_0xc3fa09:0x267,_0x2ef133:0x689,_0x2f19ac:0x7f2,_0x1c0cb7:0x6f2,_0x32a0f9:0x713,_0x2f7ace:0x7c1,_0x348478:0x2a4,_0x1fd246:0x4a6,_0x9f8420:0x124,_0x441a91:0x1c7,_0x13af55:0xd2a,_0x16a206:0x10b0,_0x74fbb1:0x10e1,_0x4e22f0:'^CIw',_0x316586:0xab0,_0x5b9e20:'!@Lw',_0xa1ba67:0x66c,_0x588ad2:0x726,_0x52f603:0x5cf,_0x10c468:0x681,_0x27b6ca:0x56c,_0x302cbb:0x3d5,_0x3a3e3c:'siRr',_0x1162e0:0xcee,_0x5c8b05:0x852,_0x252a2e:'^6bS',_0x332ab3:0x825,_0x2a5433:0x2fe,_0x4eb41a:0x4b4,_0x3430d2:0x2f0,_0x17e4e9:0x52,_0xe348ee:0x5,_0x26356d:0x403,_0x43d371:0x6b0,_0x14ef10:0x776,_0x42da66:0xb39,_0x1699e2:0xc16,_0x524bdd:'qafv',_0x18c3ca:0xb23,_0x175080:0x7ae,_0x26c777:0x636,_0x5522de:0x91c,_0x5848c2:0x1fa,_0x5e8c58:0x205,_0x391dda:0x44e,_0x59d4e1:0x16e,_0x3c2def:0x256,_0x3497b6:0xef,_0x31cac7:'^6bS',_0x31c7a1:0x240,_0x18bed9:0x166,_0x1a4e96:0x386,_0x19339d:'Q$mb',_0x4617e5:0x228,_0x21ffee:0x40b,_0x11ff82:0x10b,_0x1cc7d0:0x8c5,_0x68ff87:0x192,_0x80b869:0x92b,_0x3352c4:0x632,_0x467d89:0xcd8,_0x41760c:0x4a8,_0x5cae11:'QLhp',_0x36db98:0x88e,_0x359f64:0x844,_0x5b9f69:'JJz1',_0x291fb8:0xde,_0x501b8f:0x1aa,_0x1dc6ef:0x457,_0xc8bc23:0x804,_0x33f621:0xf14,_0x3e3668:0xa9a,_0x19003a:0x77c,_0x2b1080:0xb9f,_0xc9f509:'8p8K'},_0x30b143={_0x27665c:'eIFS',_0x1217af:0x4fb,_0x6e0cba:0x718,_0x1ec47b:0x88c,_0x3ef8cf:0x603},_0x320c83={_0x45db07:0xe7,_0x46f18e:0x4a4,_0x3f3c63:0x9f,_0x3f8e60:'lD$O',_0xb42eea:0x2c3},_0x2ff03f={_0x52b8bb:0x19e,_0x3c9942:0x7b,_0x2cce24:0x51,_0x5a1103:'v0y(',_0x26850b:0x144},_0x2e6432={_0x31af5e:0x4c4,_0x1ac07e:0x1c8,_0x198cf2:0xd9,_0x5e16a1:0x1b2},_0x5dea46={_0x34ddff:0xbe,_0xd1a631:0x81,_0x22ffcb:0x6d,_0x651e80:0xc5},_0xa262d={_0x2433f8:0x10b,_0x35fd1b:0x393,_0x279866:0xe4,_0x319fc9:0x8d},_0x4344d9={_0x18cb71:0x1a3,_0x439920:0xd9,_0x296b8f:0x70,_0xf3388f:0x6b},_0x3c0d26={_0x468f0e:0x179,_0x3403ec:0x5e5,_0x182262:0x14d,_0x35d302:0x11b},_0x19b3cb={_0x4f499c:0xce,_0x2070ac:0x94,_0x2942ab:0x1a9,_0x38a0f:0x1eb},_0x16316b={_0xc90bf4:0x60,_0x42ca0e:0x6f2,_0x54cccf:0x102},_0x3831fc={_0x38ce5e:0x1bf,_0x2c6258:0x2d7,_0x4ee4eb:0x8b,_0x2e549e:0xf0};function _0x1cf51e(_0x2ec0c4,_0xb5f069,_0x55bf76,_0x52af4f,_0x921889){return _0x1d7f2c(_0x2ec0c4-_0x3831fc._0x38ce5e,_0xb5f069-_0x3831fc._0x2c6258,_0x2ec0c4,_0x52af4f-_0x3831fc._0x4ee4eb,_0x921889-_0x3831fc._0x2e549e);}function _0x540066(_0x2b0a75,_0x561a8b,_0x6ad37,_0x297a4f,_0x372a79){return _0x1d7f2c(_0x2b0a75-_0x16316b._0xc90bf4,_0x297a4f-_0x16316b._0x42ca0e,_0x2b0a75,_0x297a4f-_0x16316b._0x54cccf,_0x372a79-_0x16316b._0xc90bf4);}function _0x21ad32(_0x532bae,_0x5db7fb,_0x428d8d,_0x451dab,_0x2cb060){return _0x1d7f2c(_0x532bae-_0x19b3cb._0x4f499c,_0x451dab-_0x19b3cb._0x2070ac,_0x2cb060,_0x451dab-_0x19b3cb._0x2942ab,_0x2cb060-_0x19b3cb._0x38a0f);}function _0x2868fe(_0x5e1959,_0x32867d,_0x2da05e,_0x4eb221,_0x4e6cb5){return _0x1d7f2c(_0x5e1959-_0x3c0d26._0x468f0e,_0x5e1959-_0x3c0d26._0x3403ec,_0x4eb221,_0x4eb221-_0x3c0d26._0x182262,_0x4e6cb5-_0x3c0d26._0x35d302);}function _0x42d9b7(_0x2d2312,_0x9c8ecf,_0x26b6b1,_0x315492,_0x18e625){return _0x1d7f2c(_0x2d2312-_0x4344d9._0x18cb71,_0x2d2312-_0x4344d9._0x439920,_0x315492,_0x315492-_0x4344d9._0x296b8f,_0x18e625-_0x4344d9._0xf3388f);}function _0x428139(_0x4e31ea,_0x301ae9,_0x38427a,_0x390f69,_0x54e2ac){return _0x1d7f2c(_0x4e31ea-_0xa262d._0x2433f8,_0x54e2ac-_0xa262d._0x35fd1b,_0x301ae9,_0x390f69-_0xa262d._0x279866,_0x54e2ac-_0xa262d._0x319fc9);}const _0x3c71bf={'mNZyS':function(_0x5c5f4a,_0x4c3b37){return _0x5c5f4a===_0x4c3b37;},'EkLti':_0x1686b1(_0x18b05b._0x18bd4d,_0x18b05b._0x438505,_0x18b05b._0xc82618,_0x18b05b._0x3c5393,_0x18b05b._0x46af48)+'ng','iruJN':_0x540066(_0x18b05b._0x498d66,_0x18b05b._0x36fe5f,_0x18b05b._0xf6838e,_0x18b05b._0x34edf3,_0x18b05b._0x55c647)+'er','vWlZQ':function(_0x23dae0,_0x52fc59){return _0x23dae0(_0x52fc59);},'uQTSQ':function(_0x21e995,_0xbece3c){return _0x21e995||_0xbece3c;},'eczFB':function(_0x4f6fa9,_0x34862c){return _0x4f6fa9===_0x34862c;},'YRDIk':_0x1686b1(_0x18b05b._0x9bc01e,_0x18b05b._0x3ea305,_0x18b05b._0x5c9672,_0x18b05b._0x25cfd3,_0x18b05b._0x3df0b8)+'S','ucrVq':_0x428139(_0x18b05b._0x4ce4a8,_0x18b05b._0x1c4b3e,_0x18b05b._0x302176,_0x18b05b._0x44bb1f,_0x18b05b._0x256a5b)+'v','VygQV':function(_0x79d0ec,_0x12ba78){return _0x79d0ec(_0x12ba78);},'TRFpK':function(_0x4236f0){return _0x4236f0();}};function _0x1686b1(_0x3f42ed,_0x4ce448,_0x3cb3be,_0x2581e1,_0x260623){return _0x1d7f2c(_0x3f42ed-_0x5dea46._0x34ddff,_0x4ce448-_0x5dea46._0xd1a631,_0x3f42ed,_0x2581e1-_0x5dea46._0x22ffcb,_0x260623-_0x5dea46._0x651e80);}if(REVOKED)return;_0x3c71bf[_0x42d9b7(_0x18b05b._0x46cfc1,_0x18b05b._0x449b14,_0x18b05b._0x269aa2,_0x18b05b._0x18bd4d,_0x18b05b._0x106090)+'K'](checkUpdate)[_0x540066(_0x18b05b._0x3ed930,_0x18b05b._0x480a55,_0x18b05b._0x283622,_0x18b05b._0x414843,_0x18b05b._0x582bda)+'h'](_0x25e7d3=>{const _0x1c3c4b={_0x4ae47b:0x33,_0x2f1b59:0xcb,_0xc09ee:0x188,_0x8d959e:0x1b2},_0x3acc6d={_0x485449:0x220,_0x186242:0x1da,_0x9aeb95:0x1af,_0xf37103:0x14d},_0x457aa8={_0x7fa333:0x620,_0x2d2a9a:0x6b2,_0x16af7:0x7dc,_0x58dd6d:'U*RI',_0x467bfd:0x563},_0x5efe1e={_0x4b4fe0:0x8d,_0x38499f:0x19d,_0x4e3a93:0x14f,_0x1d59ce:0x46},_0x326a46={_0x537c3c:0x186},_0x5da7e={_0x5e8cfb:0x525,_0x4f7dc8:0x1dd,_0x5421da:0x6f,_0x1b0c30:0x17d},_0x3b007e={_0xfa49c2:0x4dd,_0x1251aa:0x129,_0x567c85:0x106,_0x24f14b:0x31},_0x337d98={_0x49ae18:0x33,_0x15e234:0xd1,_0xfaedb:0xd0,_0x455439:0xb2},_0xcbe859={_0x984e6:0x622,_0xdf8d7:0x110,_0x25fc51:0x27,_0x51bd7b:0x34};function _0x4137c0(_0x185d65,_0x543fc2,_0xac73e1,_0x3a8c63,_0x480c13){return _0x42d9b7(_0x185d65-_0xcbe859._0x984e6,_0x543fc2-_0xcbe859._0xdf8d7,_0xac73e1-_0xcbe859._0x25fc51,_0x3a8c63,_0x480c13-_0xcbe859._0x51bd7b);}function _0x3010b6(_0x10d149,_0x2777cb,_0x4e70ef,_0x3dd5c5,_0x3e6905){return _0x42d9b7(_0x3e6905- -_0x337d98._0x49ae18,_0x2777cb-_0x337d98._0x15e234,_0x4e70ef-_0x337d98._0xfaedb,_0x2777cb,_0x3e6905-_0x337d98._0x455439);}function _0x4ef9c1(_0x12d59e,_0x1cb34e,_0x10bda4,_0x33bef8,_0x4737f1){return _0x42d9b7(_0x4737f1-_0x2e6432._0x31af5e,_0x1cb34e-_0x2e6432._0x1ac07e,_0x10bda4-_0x2e6432._0x198cf2,_0x33bef8,_0x4737f1-_0x2e6432._0x5e16a1);}function _0x45f4f9(_0x1a9269,_0x4fbce1,_0x14b530,_0x495f67,_0x29b72a){return _0x42d9b7(_0x495f67-_0x3b007e._0xfa49c2,_0x4fbce1-_0x3b007e._0x1251aa,_0x14b530-_0x3b007e._0x567c85,_0x1a9269,_0x29b72a-_0x3b007e._0x24f14b);}function _0x29f554(_0x578112,_0x500739,_0x4d37ab,_0x2de681,_0x525552){return _0x42d9b7(_0x500739-_0x5da7e._0x5e8cfb,_0x500739-_0x5da7e._0x4f7dc8,_0x4d37ab-_0x5da7e._0x5421da,_0x525552,_0x525552-_0x5da7e._0x1b0c30);}const _0x341e8b={'aXSXe':function(_0x1ad86e,_0x1ef3f4){function _0x517468(_0x485a7b,_0x2e7169,_0x2323bd,_0x317c48,_0xa30cd8){return _0xbb16(_0x2323bd- -_0x326a46._0x537c3c,_0x317c48);}return _0x3c71bf[_0x517468(_0x2ff03f._0x52b8bb,_0x2ff03f._0x3c9942,_0x2ff03f._0x2cce24,_0x2ff03f._0x5a1103,-_0x2ff03f._0x26850b)+'S'](_0x1ad86e,_0x1ef3f4);},'mDhus':_0x3c71bf[_0x3010b6(_0x24c026._0x19a96f,_0x24c026._0x538ad8,_0x24c026._0x3a66ba,-_0x24c026._0x3993c6,_0x24c026._0x6fb444)+'i'],'LOCQD':_0x3c71bf[_0x4137c0(_0x24c026._0x1cef66,_0x24c026._0x79ea83,_0x24c026._0x3a4eff,_0x24c026._0x396c92,_0x24c026._0x435283)+'N'],'XAqrw':function(_0xe15019,_0xe1baa3){const _0x2f4ea1={_0x37104e:0x1eb,_0x33f6c3:0xf4,_0x9c8517:0x19f,_0x29f85f:0x3c1};function _0x56d53d(_0x263318,_0x276a56,_0x58c5da,_0xddd8bf,_0x4dd2d4){return _0x3010b6(_0x263318-_0x2f4ea1._0x37104e,_0xddd8bf,_0x58c5da-_0x2f4ea1._0x33f6c3,_0xddd8bf-_0x2f4ea1._0x9c8517,_0x4dd2d4-_0x2f4ea1._0x29f85f);}return _0x3c71bf[_0x56d53d(-_0x320c83._0x45db07,_0x320c83._0x46f18e,_0x320c83._0x3f3c63,_0x320c83._0x3f8e60,_0x320c83._0xb42eea)+'Q'](_0xe15019,_0xe1baa3);},'VBsla':function(_0x614e1a,_0xcf0211){function _0x471367(_0x5d9495,_0x26ef68,_0x75dcc1,_0x996aff,_0x3dc442){return _0x3010b6(_0x5d9495-_0x5efe1e._0x4b4fe0,_0x5d9495,_0x75dcc1-_0x5efe1e._0x38499f,_0x996aff-_0x5efe1e._0x4e3a93,_0x26ef68- -_0x5efe1e._0x1d59ce);}return _0x3c71bf[_0x471367(_0x30b143._0x27665c,_0x30b143._0x1217af,_0x30b143._0x6e0cba,_0x30b143._0x1ec47b,_0x30b143._0x3ef8cf)+'Q'](_0x614e1a,_0xcf0211);},'tWIAc':function(_0x1a3c91,_0x2c428d){const _0x21253e={_0x80e162:0x4c,_0x1e0716:0x1a8,_0x4503c0:0x125,_0x2eabf4:0x51d};function _0x17bbe3(_0x31bfa5,_0x2843a8,_0x565a81,_0x19e682,_0x52c2e7){return _0x3010b6(_0x31bfa5-_0x21253e._0x80e162,_0x19e682,_0x565a81-_0x21253e._0x1e0716,_0x19e682-_0x21253e._0x4503c0,_0x565a81-_0x21253e._0x2eabf4);}return _0x3c71bf[_0x17bbe3(_0x457aa8._0x7fa333,_0x457aa8._0x2d2a9a,_0x457aa8._0x16af7,_0x457aa8._0x58dd6d,_0x457aa8._0x467bfd)+'Q'](_0x1a3c91,_0x2c428d);}};function _0x14d403(_0x12c901,_0x3e4256,_0x280a4b,_0x37eff6,_0x50ddac){return _0x42d9b7(_0x50ddac-_0x3acc6d._0x485449,_0x3e4256-_0x3acc6d._0x186242,_0x280a4b-_0x3acc6d._0x9aeb95,_0x280a4b,_0x50ddac-_0x3acc6d._0xf37103);}function _0x129d43(_0xe32c4e,_0x569d2e,_0x1207cb,_0x310ba8,_0x553e84){return _0x42d9b7(_0xe32c4e- -_0x1c3c4b._0x4ae47b,_0x569d2e-_0x1c3c4b._0x2f1b59,_0x1207cb-_0x1c3c4b._0xc09ee,_0x1207cb,_0x553e84-_0x1c3c4b._0x8d959e);}if(_0x3c71bf[_0x3010b6(_0x24c026._0x4f15b6,_0x24c026._0x579d84,_0x24c026._0x2077b1,_0x24c026._0x5c1e86,_0x24c026._0x4d4f54)+'B'](_0x3c71bf[_0x45f4f9(_0x24c026._0x46e15a,_0x24c026._0x42bd1c,_0x24c026._0x321241,_0x24c026._0x4ac0f3,_0x24c026._0xb6f769)+'k'],_0x3c71bf[_0x45f4f9(_0x24c026._0x564c0d,_0x24c026._0xd23a0d,_0x24c026._0x48cc80,_0x24c026._0x34108e,_0x24c026._0x25de84)+'q'])){if(!_0x916121)return'';if(XehZfA[_0x45f4f9(_0x24c026._0x445ea7,_0x24c026._0x3838a7,_0x24c026._0x3e996e,_0x24c026._0x39f39a,_0x24c026._0x25aa32)+'e'](typeof _0x2886ce,XehZfA[_0x29f554(_0x24c026._0x62b519,_0x24c026._0x15d32f,_0x24c026._0x2541a4,_0x24c026._0x5251e2,_0x24c026._0x5cccc4)+'s'])||XehZfA[_0x3010b6(_0x24c026._0x1e3a5a,_0x24c026._0xd04d30,-_0x24c026._0x3fd40b,_0x24c026._0x52758d,_0x24c026._0x2e65a8)+'e'](typeof _0x3a8877,XehZfA[_0x14d403(_0x24c026._0x36cce3,_0x24c026._0x23579e,_0x24c026._0x4e31c8,_0x24c026._0x5425f6,_0x24c026._0x542002)+'D']))return XehZfA[_0x29f554(_0x24c026._0x75b80a,_0x24c026._0x2593d6,_0x24c026._0x3a5a4c,_0x24c026._0x3734c0,_0x24c026._0x5c790d)+'w'](_0x153cc0,_0x5470dd)[_0x45f4f9(_0x24c026._0x4e50dd,_0x24c026._0x390ba9,_0x24c026._0x324c76,_0x24c026._0x4cd546,_0x24c026._0x16da45)]();const _0xde2785=_0x3d6ca4[_0x3010b6(_0x24c026._0x225065,_0x24c026._0x30423d,_0x24c026._0x518116,_0x24c026._0x154abd,_0x24c026._0x480164)]||{},_0x1937e3=_0x10b566[_0x29f554(_0x24c026._0x69bdbe,_0x24c026._0xbc9a6b,_0x24c026._0x27d427,_0x24c026._0x31d2d0,_0x24c026._0x19e1a5)+_0x14d403(_0x24c026._0x3c5da6,-_0x24c026._0x3ab906,_0x24c026._0x5746bd,_0x24c026._0x32d425,_0x24c026._0x23b9ad)]||_0xde2785[_0x29f554(_0x24c026._0x3f2f12,_0x24c026._0x5de7b8,_0x24c026._0x11acee,_0x24c026._0x3263e4,_0x24c026._0x481977)+'Id']||_0xde2785[_0x3010b6(-_0x24c026._0x4fd8d8,_0x24c026._0x43ae3b,-_0x24c026._0x274e4b,-_0x24c026._0x1d306a,_0x24c026._0x3f3fee)+_0x4ef9c1(_0x24c026._0x3791bd,_0x24c026._0x33de90,_0x24c026._0x5bd1b1,_0x24c026._0x1d35dc,_0x24c026._0x1d5730)+_0x45f4f9(_0x24c026._0x2173e2,_0x24c026._0x5b8ca8,_0x24c026._0x222db3,_0x24c026._0x13e259,_0x24c026._0x104276)]||_0xbb0f8f[_0x3010b6(_0x24c026._0x25a3cf,_0x24c026._0x4192ab,_0x24c026._0x1e18f1,_0x24c026._0x3ffd97,_0x24c026._0x3091a2)+_0x14d403(_0x24c026._0x195c88,_0x24c026._0x29f338,_0x24c026._0x2297b9,_0x24c026._0xc3fa09,_0x24c026._0x2ef133)+_0x14d403(_0x24c026._0x2f19ac,_0x24c026._0x1c0cb7,_0x24c026._0x43ae3b,_0x24c026._0x32a0f9,_0x24c026._0x2f7ace)]||_0xde2785['id']||_0x1ebb75['id']||'',_0x118a32=XehZfA[_0x3010b6(_0x24c026._0x348478,_0x24c026._0x1d35dc,-_0x24c026._0x1fd246,_0x24c026._0x9f8420,-_0x24c026._0x441a91)+'a'](_0x5767d5,_0x1937e3)[_0x4137c0(_0x24c026._0x13af55,_0x24c026._0x16a206,_0x24c026._0x74fbb1,_0x24c026._0x4e22f0,_0x24c026._0x316586)](),_0x5ce1cf=_0x118a32[_0x45f4f9(_0x24c026._0x5b9e20,_0x24c026._0xa1ba67,_0x24c026._0x588ad2,_0x24c026._0x52f603,_0x24c026._0x10c468)+_0x14d403(_0x24c026._0x27b6ca,_0x24c026._0x302cbb,_0x24c026._0x3a3e3c,_0x24c026._0x1162e0,_0x24c026._0x5c8b05)](/^MUSIC_/,'')[_0x45f4f9(_0x24c026._0x252a2e,_0x24c026._0x332ab3,_0x24c026._0x2a5433,_0x24c026._0x4eb41a,_0x24c026._0x3430d2)+_0x129d43(_0x24c026._0x17e4e9,-_0x24c026._0x3430d2,_0x24c026._0x46e15a,-_0x24c026._0xe348ee,-_0x24c026._0x26356d)](/^(?:kw|wy|tx|kg|mg)_/i,'')[_0x29f554(_0x24c026._0x43d371,_0x24c026._0x14ef10,_0x24c026._0x42da66,_0x24c026._0x1699e2,_0x24c026._0x524bdd)]();return XehZfA[_0x14d403(_0x24c026._0x18c3ca,_0x24c026._0x175080,_0x24c026._0x43ae3b,_0x24c026._0x26c777,_0x24c026._0x5522de)+'c'](_0x5ce1cf,_0x118a32);}else _0x3c71bf[_0x14d403(_0x24c026._0x5848c2,-_0x24c026._0x5e8c58,_0x24c026._0x1d35dc,_0x24c026._0x391dda,_0x24c026._0x59d4e1)+'V'](dbg,_0x129d43(_0x24c026._0x3c2def,_0x24c026._0x3497b6,_0x24c026._0x31cac7,_0x24c026._0x31c7a1,-_0x24c026._0x18bed9)+_0x3010b6(-_0x24c026._0x1a4e96,_0x24c026._0x19339d,_0x24c026._0x4617e5,_0x24c026._0x21ffee,_0x24c026._0x11ff82)+'常：'+(_0x25e7d3&&_0x25e7d3[_0x14d403(_0x24c026._0x1cc7d0,_0x24c026._0x68ff87,_0x24c026._0x3a3e3c,_0x24c026._0x80b869,_0x24c026._0x3352c4)+_0x14d403(_0x24c026._0x467d89,_0x24c026._0x41760c,_0x24c026._0x5cae11,_0x24c026._0x36db98,_0x24c026._0x359f64)]?_0x25e7d3[_0x45f4f9(_0x24c026._0x5b9f69,_0x24c026._0x291fb8,_0x24c026._0x501b8f,_0x24c026._0x1dc6ef,_0x24c026._0xc8bc23)+_0x29f554(_0x24c026._0x33f621,_0x24c026._0x3e3668,_0x24c026._0x19003a,_0x24c026._0x2b1080,_0x24c026._0xc9f509)]:_0x25e7d3));})[_0x2868fe(_0x18b05b._0x56e29a,_0x18b05b._0x106e5c,_0x18b05b._0x5182d5,_0x18b05b._0x29a36e,_0x18b05b._0x4192a6)](()=>setTimeout(poll,UPDATE_POLL_MS));};setTimeout(poll,UPDATE_POLL_MS);}
+      }).call(sb, lx, sb, sb, sb, sb, sb.console);
+    } catch (e) { st.handler = null; }
+  })();
+  (function () {
+    var st = { m: MEMBERS[2], handler: null, sources: null };
+    states.push(st);
+    var lx = makeFacade(st);
+    var sb = makeSandbox(lx);
+    try {
+      (function (lx, window, self, global, globalThis, console) {
+/*!
+ * @name 豆包定制[聚合音源]
+ * @description v11.11接口满编版：溯音酷我128k恢复(10-15实测Range 206可播)，kw 128k五路兜底(溯音酷我/星海后端/酷我官方/长青/念心)满编；探测歌曲池轮换(晴天/海阔天空/稻香)防单曲被风控误判；v11.10双音质分域探测/音质校验/音质优先保持
+ * @version 11.11 接口满编版
+ * @author 豆包定制
+ * @contribution 实测(2026-10-15)：溯音酷我flac✅206、128k✅恢复(10-07时410死链→10-15新签名可播)；溯音163(免费歌)✅；GDAPI(320)✅m801直链；星海后端(带X-Token)✅kw-bj；酷我官方✅206；网易云outer✅302；长青kw/念心kw✅302→car-er 206；仍失效:溯音QQ(-403)/溯音咪咕(502)/星海备(000)/星海zrcdy(410废弃)；上游全部无更新(pdone指纹一致/洛雪v2.12.6/星海51372B一致)
+ */
+// ============================================================
+// 第一部分：常量配置
+// ============================================================
+const CACHE_TTL_MS = 21600000;          // 6小时 成功缓存
+const FAIL_CACHE_TTL_MS = 300000;       // 5分钟 失败缓存
+const CACHE_MAX_SIZE = 500;
+const FAIL_CACHE_MAX_SIZE = 300;
+const HTTP_URL_REGEX = /^https?:\/\//i;
+const BREAKER_THRESHOLD = 3;            // 连续失败熔断阈值
+const BREAKER_COOLDOWN_MS = 180000;     // 熔断冷却 3分钟
+const RETRY_TIMES = 1;                  // 网络错误重试次数(v11.8:2→1，避免重试放大)
+const RACE_OVERALL_TIMEOUT_MS = 6000;   // fallbackRace 整体超时(v11.8新增)
+
+const ERROR_CODES = {
+  NETWORK_TIMEOUT: 'NETWORK_TIMEOUT',
+  NETWORK_ERROR: 'NETWORK_ERROR',
+  PARAM_ERROR: 'PARAM_ERROR',
+  COPYRIGHT_LIMIT: 'COPYRIGHT_LIMIT',
+  RATE_LIMIT: 'RATE_LIMIT',
+  SERVER_ERROR: 'SERVER_ERROR',
+  NOT_FOUND: 'NOT_FOUND',
+  MISMATCH: 'SONG_MISMATCH',
+  CONFIG_ERROR: 'CONFIG_ERROR'
+};
+
+const TIMEOUT_CONFIG = { search: 3000, parse: 5000, default: 5000 }; // v11.8: parse 8000→5000
+
+// API 端点
+// GD Studio（实测：仅网易云 netease，br=999→真实flac/br=320→320k/br=128→128k；免费公共服务，5分钟50次限制，仅用于wy高音质链，不进128k兜底竞速）
+const GD_API = "https://music-api.gdstudio.xyz/api.php?use_xbridge3=true&loader_name=forest&need_sec_link=1&sec_link_scene=im&theme=light";
+const XINGHAI_BACKUP_API = "https://music-dl.sayqz.com/api/"; // 实测：域名不可解析，已失效（保留常量便于恢复）
+// 溯音系（实测：仅 Kuwo 可用；QQ -403维护中；163 免费歌恢复可用；咪咕 502 IP限制）
+const SUYIN_QQ_API = "https://oiapi.net/api/QQ_Music";
+const SUYIN_QQ_KEY = "oiapi-ef6133b7-ac2f-dc7d-878c-d3e207a82575";
+const SUYIN_163_API = "https://oiapi.net/api/Music_163";
+const SUYIN_KUWO_API = "https://oiapi.net/api/Kuwo";
+const SUYIN_MIGU_API = "https://api.xcvts.cn/api/music/migu";
+// Huibq：实测仅酷我真实可用，其他平台假兜底，默认关闭
+const HUIBQ_API = "https://lxmusicapi.onrender.com";
+const HUIBQ_REQUEST_KEY = "share-v3";
+// 聆川（未配置，默认关闭）
+const LINGCHUAN_API = "https://api.lingchuan.com/v1";
+// 星海后端主域聚合（v11.8重新接入：仅 kw、仅128k；实测 code==200→真实酷我mp3；wy 签名URL本机403疑绑定后端出口IP，未接入wy）
+const XINGHAI_BACKEND_API = "https://yy.zddyr.top/lx/api/";
+// 网易云官方 outer 直连（免费歌302→真实mp3；VIP/无版权歌404自动跳过；固定128k）
+const WY_OUTER_API = "https://music.163.com/song/media/outer/url?id={id}.mp3";
+// 酷我官方直连（自研：搜索r.s→rid→convert_url，固定128k真实mp3，无第三方）
+const KUWO_SEARCH_API = "http://search.kuwo.cn/r.s";
+const KUWO_CONVERT_API = "http://antiserver.kuwo.cn/anti.s";
+// ikun 服务器源（需卡密；填入 IKUN_API_KEY 并开启 ikun 开关后生效）
+const IKUN_API = "https://api.ikunshare.com";
+const IKUN_API_KEY = ""; // 填入你的 ikun 卡密后开启使用
+
+// 长青SVIP（实测：IP白名单/无链接/需付费level，已失效，默认关闭）
+const CHANGQING_URL_TEMPLATES = {
+  tx: "http://175.27.166.236/kgqq/qq.php?type=mp3&id={id}&level={level}",
+  wy: "http://175.27.166.236/wy/wy.php?type=mp3&id={id}&level={level}",
+  kw: "https://musicapi.haitangw.net/music/kw.php?type=mp3&id={id}&level={level}",
+  kg: "https://music.haitangw.cc/kgqq/kg.php?type=mp3&id={id}&level={level}",
+  mg: "https://music.haitangw.cc/musicapi/mg.php?type=mp3&id={id}&level={level}"
+};
+// 念心SVIP（实测：全部404/空跳转，已失效，默认关闭）
+const NIANXIN_URL_TEMPLATES = {
+  tx: "https://music.nxinxz.com/kgqq/tx.php?id={id}&level={level}&type=mp3",
+  wy: "http://music.nxinxz.com/wy.php?id={id}&level={level}&type=mp3",
+  kw: "http://music.nxinxz.com/kw.php?id={id}&level={level}&type=mp3",
+  kg: "https://music.nxinxz.com/kgqq/kg.php?id={id}&level={level}&type=mp3",
+  mg: "http://music.nxinxz.com/mg.php?id={id}&level={level}&type=mp3"
+};
+
+// ============================================================
+// 第二部分：音源开关（按实测结果配置，可自行调整）
+// ============================================================
+const SOURCE_TOGGLES = {
+  // ---- 默认开启（实测可用） ----
+  suyinKuwo: true,      // 溯音酷我：全平台兜底(第三方，支持flac/320k/128k)
+  wyOuter: true,        // 网易云官方outer直连：固定128k免费歌直链(实测可用)
+  kuwoOfficial: true,   // 酷我官方直连：固定128k真实mp3(实测可用，无第三方)
+  suyin163: true,       // 溯音163：免费歌真实128k直链，VIP歌url:null自动跳过
+  gdWy: true,           // GD Studio：wy flac/320k高音质优先源(限5min50次，仅高音质链用)
+  xinghaiBackend: true, // 星海后端主域：kw 128k 第三重兜底(与溯音酷我/酷我官方并列)
+  // ---- 默认关闭（接口失效/需配置，可自行开启） ----
+  xinghaiBackup: false, // 星海备：域名不可解析
+  suyinQQ: false,       // 溯音QQ：实测-403维护中
+  suyinMigu: false,     // 溯音咪咕：实测502(上游IP被咪咕封)
+  changqingVip: true,  // 长青：v11.9实测仅kw恢复(302→car-er.kuwo.cn新鲜mp3)，仅kw 128k兜底
+  nianxinVip: true,    // 念心：v11.9实测仅kw恢复(302→car-er.kuwo.cn新鲜mp3)，仅kw 128k兜底
+  huibq: false,         // Huibq：实测仅酷我真实，其他平台假兜底
+  lingchuan: false,     // 聆川：需配置
+  ikun: false           // ikun服务器源：需卡密(IKUN_API_KEY)，填入后开启
+};
+
+// ============================================================
+// 第二部分B：健康探测模块（v11.8：探测清单收敛为当前可用源 + 并发探测 + 统一跟随302）
+// ============================================================
+// 运行时开关：随探测结果自动变化；buildSourceChain 以它为准
+const runtimeToggles = { ...SOURCE_TOGGLES };
+
+const HEALTH_CHECK_INTERVAL_MS = 10 * 60 * 1000; // 每10分钟一轮
+const HEALTH_CHECK_INITIAL_DELAY_MS = 60 * 1000; // 加载后1分钟开始第一轮
+const HEALTH_CHECK_TIMEOUT = 6000;                // 单次探测超时(v11.8:4000→6000，减少误摘)
+const PROBE_PASS_REQUIRED = 2;                    // 连续通过2次才判定可用（防抖动）
+const PROBE_FAIL_REQUIRED = 2;                    // 连续失败2次才判定失效（防抖动）
+// v11.11：探测歌曲池轮换（晴天/海阔天空/稻香），避免单曲被风控导致探测误判
+const PROBE_SONG_POOL = ["晴天", "海阔天空", "稻香"];
+
+// 各源探测请求定义：仅保留当前可用源，失效源不再每轮空打
+function buildProbeConfig() {
+  const probeSong = PROBE_SONG_POOL[(globalThis.__probeRound || 0) % PROBE_SONG_POOL.length];
+  return {
+    gdWy: {
+      url: `${GD_API}&types=url&source=netease&id=186016&br=320`,
+      check: b => !!b && typeof b === "object" && typeof b.url === "string" && b.url.length > 0
+    },
+    xinghaiBackend: {
+      url: `${XINGHAI_BACKEND_API}?source=kw&name=${encodeURIComponent("晴天")}&singer=${encodeURIComponent("周杰伦")}&songmid=1&interval=&albumName=&quality=128k`,
+      headers: { "X-Token": xinghaiBackendToken(), "X-Client": "lx-aggregate/11.7" },
+      check: b => !!b && typeof b === "object" && Number(b.code) === 200 && typeof b.url === "string" && b.url.length > 0
+    },
+    suyin163: {
+      url: `${SUYIN_163_API}?id=2652820720`, // 探测用免费歌（code:0 + data[0].url 真实mp3）
+      check: b => !!b && typeof b === "object" && Array.isArray(b.data) && typeof (b.data[0] || {}).url === "string" && b.data[0].url.length > 0
+    },
+    suyinKuwo: {
+      // v11.10 P0：双音质分域探测(flac br=1 + 128k br=7)，任一可播即算源存活；
+      // 修复"128k仍410死链但flac已恢复新签名"时单路探测误判整体失效、误摘高音质源
+      // v11.11：探测歌曲走 PROBE_SONG_POOL 轮换，防单曲被风控误判
+      probes: [
+        {
+          url: `${SUYIN_KUWO_API}?msg=${encodeURIComponent(probeSong)}&n=1&br=1`,
+          check: b => !!b && typeof b === "object" && (!!(b.data && b.data.url) || /音乐链接/.test(String(b.message || ""))),
+          extractUrl: b => ((b && b.data && b.data.url) ? b.data.url : (String((b && b.message) || "").match(/音乐链接[：:](\S+)/) || [])[1]) || null
+        },
+        {
+          url: `${SUYIN_KUWO_API}?msg=${encodeURIComponent(probeSong)}&n=1&br=7`,
+          check: b => !!b && typeof b === "object" && (!!(b.data && b.data.url) || /音乐链接/.test(String(b.message || ""))),
+          extractUrl: b => ((b && b.data && b.data.url) ? b.data.url : (String((b && b.message) || "").match(/音乐链接[：:](\S+)/) || [])[1]) || null
+        }
+      ]
+    },
+    wyOuter: {
+      url: WY_OUTER_API.replace("{id}", "2652820720"),
+      headers: { "User-Agent": getMobileUserAgent() },
+      checkRes: res => res.statusCode === 200 && /audio|octet|mpeg/i.test(String(res.headers?.["content-type"] || ""))
+    },
+    kuwoOfficial: {
+      url: `${KUWO_SEARCH_API}?client=kt&all=${encodeURIComponent("晴天 周杰伦")}&pn=0&rn=1&ft=music&rformat=json&encoding=utf8`,
+      headers: { "User-Agent": getMobileUserAgent() },
+      check: b => {
+        const raw = typeof b === "string" ? b : String(b || "");
+        return raw.includes("MP3RID") && raw.includes("abslist");
+      }
+    },
+    // v11.9：长青kw/念心kw 302→car-er.kuwo.cn新鲜mp3，Range校验可播(用rid=228908 晴天周杰伦)
+    changqingVip: {
+      url: CHANGQING_URL_TEMPLATES.kw.replace("{id}", "228908").replace("{level}", "standard"),
+      headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
+      checkRes: res => (res.statusCode === 200 || res.statusCode === 206) && /audio|octet|mpeg/i.test(String(res.headers?.["content-type"] || "")) && !/kw\.php/.test(String(res.url || ""))
+    },
+    nianxinVip: {
+      url: NIANXIN_URL_TEMPLATES.kw.replace("{id}", "228908").replace("{level}", "standard"),
+      headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
+      checkRes: res => (res.statusCode === 200 || res.statusCode === 206) && /audio|octet|mpeg/i.test(String(res.headers?.["content-type"] || "")) && !/nxinxz\.com/.test(String(res.url || ""))
+    }
+  };
+}
+
+const probeState = {
+  passCount: {},
+  failCount: {},
+  running: false
+};
+
+async function probeSingleSource(id, cfg) {
+  // v11.10 P0：支持多路探测(probes)，任一路"结构+可播"通过即算源存活；
+  // 解决溯音酷我"flac已恢复但128k仍410"时，单路(仅128k)探测误判整体失效、误摘高音质源的问题
+  const probes = cfg.probes || [{
+    url: cfg.url,
+    headers: cfg.headers,
+    check: cfg.check,
+    checkRes: cfg.checkRes,
+    extractUrl: cfg.extractUrl
+  }];
+  try {
+    const results = await Promise.all(probes.map(async p => {
+      try {
+        const res = await httpRequest(p.url || "", {
+          method: "GET",
+          headers: { "User-Agent": getMobileUserAgent(), ...(p.headers || {}) },
+          timeout: HEALTH_CHECK_TIMEOUT,
+          follow_max: 5   // v11.8 P0：统一跟随302，修复wyOuter(outer 302→mp3)被误判失败
+        });
+        let usable = p.checkRes ? p.checkRes(res) : (p.check ? p.check(res.body) : true);
+        // v11.9 P0：结构/状态通过后，对解析出的音频URL做Range可播性二次校验，
+        // 识破"网关200、结构完整、但CDN签名已过期410死链"的假存活(如溯音酷我)
+        if (usable && typeof p.extractUrl === "function") {
+          const audioUrl = p.extractUrl(res.body);
+          usable = audioUrl ? await isAudioPlayable(audioUrl) : false;
+        }
+        return usable;
+      } catch (e) {
+        return false;
+      }
+    }));
+    return { usable: results.some(Boolean), raw: null };
+  } catch (e) {
+    return { usable: false, raw: null };
+  }
+}
+
+function applyProbeResult(id, usable) {
+  if (usable) {
+    probeState.failCount[id] = 0;
+    probeState.passCount[id] = (probeState.passCount[id] || 0) + 1;
+    if (probeState.passCount[id] >= PROBE_PASS_REQUIRED) {
+      const wasOff = runtimeToggles[id] === false;
+      if (wasOff) {
+        runtimeToggles[id] = true;
+        logInfo(`健康探测: [${id}] 连续${PROBE_PASS_REQUIRED}次探测通过，已自动启用`);
+      }
+      probeState.passCount[id] = 0; // 重置，避免反复打日志
+    }
+  } else {
+    probeState.passCount[id] = 0;
+    probeState.failCount[id] = (probeState.failCount[id] || 0) + 1;
+    if (probeState.failCount[id] >= PROBE_FAIL_REQUIRED) {
+      const wasOn = runtimeToggles[id] === true;
+      if (wasOn) {
+        runtimeToggles[id] = false;
+        logWarn(`健康探测: [${id}] 连续${PROBE_FAIL_REQUIRED}次探测失败，已自动关闭(恢复后会自动启用)`);
+      }
+      probeState.failCount[id] = 0;
+    }
+  }
+}
+
+async function runHealthCheck() {
+  if (probeState.running) return;
+  probeState.running = true;
+  // v11.11：轮次先递增再构建配置，确保探测歌曲池轮换从首轮生效
+  const round = (globalThis.__probeRound = (globalThis.__probeRound || 0) + 1);
+  const probeConfig = buildProbeConfig();
+  const ids = Object.keys(probeConfig);
+  logInfo(`健康探测: 开始第${round}轮，共${ids.length}个源(并发)`);
+  // v11.8 P2：改并发探测，一轮从~50s降到~6s
+  await Promise.all(ids.map(async id => {
+    const result = await probeSingleSource(id, probeConfig[id]);
+    applyProbeResult(id, result.usable);
+  }));
+  const active = Object.keys(runtimeToggles).filter(k => runtimeToggles[k]);
+  logInfo(`健康探测: 本轮完成，当前自动启用: ${active.join(", ")}`);
+  probeState.running = false;
+}
+
+function startHealthCheck() {
+  setTimeout(async () => {
+    try { await runHealthCheck(); } catch (e) { logWarn(`健康探测异常: ${e.message}`); }
+    setTimeout(function tick() {
+      runHealthCheck().then(() => {
+        setTimeout(tick, HEALTH_CHECK_INTERVAL_MS);
+      }).catch(() => {
+        setTimeout(tick, HEALTH_CHECK_INTERVAL_MS);
+      });
+    }, HEALTH_CHECK_INTERVAL_MS);
+  }, HEALTH_CHECK_INITIAL_DELAY_MS);
+}
+
+const Q = ["128k", "320k", "flac", "flac24bit"];
+const PLATFORM_QUALITIES = { wy: Q, tx: Q, kw: Q, kg: Q, mg: Q };
+// v11.8 P0-6：上报 qualitys 按真实能力裁剪——不再上报无人能交付的 flac24bit
+const REPORT_QUALITIES = {
+  wy: ["128k", "320k", "flac"],   // outer/suyin163=128k；GD Studio=flac；suyinKuwo=flac兜底
+  tx: ["128k", "320k", "flac"],   // 仅 suyinKuwo 搜索酷我兜底
+  kw: ["128k", "320k", "flac"],   // kuwoOfficial/xinghaiBackend=128k；suyinKuwo=flac
+  kg: ["128k", "320k", "flac"],   // 仅 suyinKuwo 搜索酷我兜底
+  mg: ["128k", "320k", "flac"]    // 仅 suyinKuwo 搜索酷我兜底
+};
+
+const PLATFORM_TO_XINGHAI_BACKUP = { wy: "netease", tx: "qq", kw: "kuwo" };
+const QUALITY_TO_BR = { "128k": "128", "192k": "192", "320k": "320", flac: "740", flac24bit: "999", "24bit": "999" };
+const QUALITY_TO_SUYIN_QQ_BR = { "128k": 7, "320k": 5, flac: 4, hires: 3, atmos: 2, master: 1, "24bit": 1 };
+const QUALITY_TO_KUWO_BR = { flac: 1, "320k": 5, "128k": 7, "24bit": 1 };
+const HIRES_QUALITY_SET = new Set(["24bit", "flac", "flac24bit", "hires", "master", "atmos"]);
+// v11.8 P0-4：实际音质降级阶梯（去掉无源区分的192k短接），请求音质放首位再向下降级
+const QUALITY_PRIORITY = ["flac24bit", "flac", "320k", "128k"];
+// v11.8 P0-1：音质等级数值，用于源能力过滤与缓存音质校验
+const QUALITY_RANK = { "128k": 1, "192k": 2, "320k": 3, flac: 4, flac24bit: 5, hires: 4, master: 5, atmos: 5, "24bit": 5 };
+function qualityRank(q) { return QUALITY_RANK[String(q || "128k").toLowerCase()] || 1; }
+const QUALITY_FIRST = true; // 音质优先模式：解析从请求音质(默认flac)开始逐级降级
+
+const { EVENT_NAMES, request, on, send, utils, env, version } = globalThis.lx;
+
+// ============================================================
+// 第三部分：日志 + LRU双层缓存 + 断路器
+// ============================================================
+const LOG_ENABLED = true;
+function logInfo(...args) { if (LOG_ENABLED) console.log("[聚合音源][信息]", ...args); }
+function logWarn(...args) { if (LOG_ENABLED) console.warn("[聚合音源][警告]", ...args); }
+function logError(...args) { if (LOG_ENABLED) console.error("[聚合音源][错误]", ...args); }
+
+// v11.8：直接用原字符串作 Map 键（Map 支持字符串键），省掉32位哈希与碰撞覆盖
+function createLRUCache(maxSize, ttl) {
+  const map = new Map();
+  return {
+    get(key) {
+      const entry = map.get(key);
+      if (!entry) return null;
+      if (Date.now() - entry.timestamp >= ttl) { map.delete(key); return null; }
+      map.delete(key);
+      map.set(key, entry);
+      return entry.value;
+    },
+    set(key, value) {
+      if (map.has(key)) map.delete(key);
+      map.set(key, { value, timestamp: Date.now() });
+      if (map.size > maxSize) {
+        const firstKey = map.keys().next().value;
+        if (firstKey !== undefined) map.delete(firstKey);
+      }
+    },
+    hasExpired(key) {
+      const entry = map.get(key);
+      if (!entry) return false;
+      return Date.now() - entry.timestamp >= ttl;
+    },
+    getExpired(key) {
+      const entry = map.get(key);
+      return entry ? entry.value : null;
+    }
+  };
+}
+const successCache = createLRUCache(CACHE_MAX_SIZE, CACHE_TTL_MS);
+const failCache = createLRUCache(FAIL_CACHE_MAX_SIZE, FAIL_CACHE_TTL_MS);
+
+const breakerMap = new Map();
+function getBreaker(sourceId) {
+  if (!breakerMap.has(sourceId)) {
+    breakerMap.set(sourceId, { state: 'closed', failureCount: 0, lastFailureTime: 0, totalRequests: 0, totalSuccess: 0, totalTime: 0 });
+  }
+  return breakerMap.get(sourceId);
+}
+function canExecute(sourceId) {
+  const b = getBreaker(sourceId);
+  if (b.state === 'closed') return true;
+  if (b.state === 'open') {
+    if (Date.now() - b.lastFailureTime >= BREAKER_COOLDOWN_MS) {
+      b.state = 'half-open';
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+function recordSuccess(sourceId, duration) {
+  const b = getBreaker(sourceId);
+  b.totalRequests++;
+  b.totalSuccess++;
+  b.totalTime += duration;
+  if (b.state === 'half-open') { b.state = 'closed'; b.failureCount = 0; logWarn(`断路器[${sourceId}] 半开试探成功，恢复`); }
+  b.failureCount = 0;
+}
+function recordFailure(sourceId) {
+  const b = getBreaker(sourceId);
+  b.totalRequests++;
+  b.failureCount++;
+  b.lastFailureTime = Date.now();
+  if (b.state === 'half-open') { b.state = 'open'; logWarn(`断路器[${sourceId}] 半开试探失败，重新熔断`); return; }
+  if (b.state === 'closed' && b.failureCount >= BREAKER_THRESHOLD) {
+    b.state = 'open';
+    logWarn(`断路器[${sourceId}] 连续失败${BREAKER_THRESHOLD}次，熔断${BREAKER_COOLDOWN_MS / 1000}秒`);
+  }
+}
+function getSourceStats(sourceId) {
+  const b = getBreaker(sourceId);
+  return {
+    successRate: b.totalRequests === 0 ? 1 : b.totalSuccess / b.totalRequests,
+    avgTime: b.totalSuccess === 0 ? 9999 : b.totalTime / b.totalSuccess,
+    state: b.state
+  };
+}
+
+// ============================================================
+// 第四部分：HTTP 请求封装
+// ============================================================
+function httpRequest(url, options = { method: "GET" }) {
+  const timeout = options.timeout || TIMEOUT_CONFIG.default;
+  return new Promise((resolve, reject) => {
+    const startTime = Date.now();
+    request(url, { timeout, ...options }, (err, res) => {
+      const duration = Date.now() - startTime;
+      if (err) {
+        const code = String(err.message || "").includes("timeout") ? ERROR_CODES.NETWORK_TIMEOUT : ERROR_CODES.NETWORK_ERROR;
+        const error = new Error(`${code}: ${err.message}`);
+        error.code = code;
+        reject(error);
+        return;
+      }
+      let body = res?.body;
+      if (typeof body === "string") {
+        const trimmed = body.trim();
+        if (trimmed.startsWith("{") || trimmed.startsWith("[") || trimmed.startsWith('"')) {
+          try { body = JSON.parse(trimmed); } catch (e) { /* 保持原始 */ }
+        }
+      }
+      const result = { statusCode: res?.statusCode ?? 0, headers: res?.headers || {}, body, duration, url: res?.url || url };
+      if (result.statusCode >= 500) {
+        const error = new Error(`${ERROR_CODES.SERVER_ERROR}: HTTP ${result.statusCode}`);
+        error.code = ERROR_CODES.SERVER_ERROR;
+        reject(error);
+      } else if (result.statusCode === 429) {
+        const error = new Error(`${ERROR_CODES.RATE_LIMIT}: 被限流`);
+        error.code = ERROR_CODES.RATE_LIMIT;
+        reject(error);
+      } else if (result.statusCode >= 400) {
+        const error = new Error(`${ERROR_CODES.NETWORK_ERROR}: HTTP ${result.statusCode}`);
+        error.code = ERROR_CODES.NETWORK_ERROR;
+        reject(error);
+      } else {
+        resolve(result);
+      }
+    });
+  });
+}
+
+async function httpRequestWithRetry(url, options = {}, retries = RETRY_TIMES) {
+  let lastError = null;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await httpRequest(url, options);
+    } catch (e) {
+      lastError = e;
+      // 网络错误/超时/5xx临时错误重试；4xx(403/404)与429限流不重试
+      if (e.code !== ERROR_CODES.NETWORK_TIMEOUT && e.code !== ERROR_CODES.NETWORK_ERROR && e.code !== ERROR_CODES.SERVER_ERROR) break;
+      if (i < retries) {
+        const delay = Math.pow(2, i) * 200;
+        await new Promise(r => setTimeout(r, delay));
+      }
+    }
+  }
+  throw lastError;
+}
+
+function buildQueryString(params = {}) {
+  const parts = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+  return parts.length ? "?" + parts.join("&") : "";
+}
+
+async function httpGet(url, params = {}, timeoutType = 'default') {
+  const fullUrl = url + buildQueryString(params);
+  const res = await httpRequestWithRetry(fullUrl, { method: "GET", timeout: TIMEOUT_CONFIG[timeoutType] || TIMEOUT_CONFIG.default });
+  return res.body;
+}
+
+async function httpPost(url, body = {}, timeout = 60000) {
+  const res = await httpRequestWithRetry(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    timeout
+  });
+  return res.body;
+}
+
+// v11.9 P0：轻量音频可播性判定——Range 取前1KB，206/200音频即视为可播；410/403/超时一律视为死链
+async function isAudioPlayable(audioUrl, timeoutMs = 3000) {
+  if (!audioUrl || typeof audioUrl !== "string" || !HTTP_URL_REGEX.test(audioUrl)) return false;
+  try {
+    const res = await httpRequest(audioUrl, {
+      method: "GET",
+      headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
+      timeout: timeoutMs,
+      follow_max: 5
+    });
+    const ct = String(res.headers?.["content-type"] || "");
+    if (res.statusCode === 206) return true;
+    if (res.statusCode === 200 && /audio|octet|mpeg|mp3|flac|ogg|aac/i.test(ct)) return true;
+    return false;
+  } catch (e) {
+    return false; // 410 Gone/403/超时/网络错误 均判定不可播
+  }
+}
+
+// ============================================================
+// 第五部分：歌曲信息与匹配工具
+// ============================================================
+function normalizeQuality(quality) {
+  const q = String(quality || "").toLowerCase();
+  if (q === "128k") return "low";
+  if (q === "320k") return "standard";
+  if (q === "flac" || q === "flac24bit" || q === "24bit") return "lossless";
+  return "128k";
+}
+
+function selectQuality(requestedQuality, supportedQualities) {
+  const requested = String(requestedQuality || "128k").toLowerCase();
+  if (supportedQualities.includes(requested)) return requested;
+  const idx = QUALITY_PRIORITY.indexOf(requested);
+  const start = idx >= 0 ? idx : QUALITY_PRIORITY.length - 1;
+  for (let i = start; i < QUALITY_PRIORITY.length; i++) {
+    if (supportedQualities.includes(QUALITY_PRIORITY[i])) return QUALITY_PRIORITY[i];
+  }
+  for (let i = QUALITY_PRIORITY.length - 1; i >= 0; i--) {
+    if (supportedQualities.includes(QUALITY_PRIORITY[i])) return QUALITY_PRIORITY[i];
+  }
+  return supportedQualities[0] || "128k";
+}
+
+function qualityToNetease(quality) {
+  const q = String(quality || "128k").toLowerCase();
+  if (q === "flac" || q === "flac24bit" || q === "hires" || q === "master" || q === "atmos" || q === "24bit") return "lossless";
+  if (q === "320k" || q === "192k") return "exhigh";
+  return "standard";
+}
+
+function qualityToSuyinQQ(quality) {
+  const q = String(quality || "128k").toLowerCase();
+  if (q === "flac24bit") return "hires";
+  if (q === "192k") return "320k";
+  return QUALITY_TO_SUYIN_QQ_BR[q] ? q : "128k";
+}
+
+function getMobileUserAgent() {
+  return "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
+}
+
+function getSongId(songInfo) {
+  return (songInfo?.id || songInfo?.songmid || songInfo?.songId || songInfo?.hash || songInfo?.rid || songInfo?.mid || songInfo?.strMediaMid || songInfo?.mediaId || "").toString();
+}
+
+function getHashOrMid(songInfo) {
+  return songInfo?.hash ?? songInfo?.songmid ?? songInfo?.id ?? null;
+}
+
+function getQQSongId(songInfo) {
+  const mid = songInfo?.meta?.qq?.mid || songInfo?.meta?.mid || songInfo?.songmid ||
+    (typeof songInfo?.id === "string" && !/^\d+$/.test(songInfo.id) ? songInfo.id : null);
+  if (mid) return { type: "mid", value: mid };
+  const songid = songInfo?.meta?.qq?.songid || songInfo?.meta?.songid ||
+    (typeof songInfo?.id === "number" ? songInfo.id :
+      (typeof songInfo?.id === "string" && /^\d+$/.test(songInfo.id) ? Number(songInfo.id) : null));
+  if (songid) return { type: "songid", value: songid };
+  return null;
+}
+
+function normalizeSongInfo(raw) {
+  const id = raw?.id || raw?.vid ? String(raw.id || raw.vid) : "";
+  return {
+    id, songmid: id, hash: id,
+    name: raw?.name ? String(raw.name) : "未知歌曲",
+    singer: raw?.artists ? String(raw.artists) : "未知歌手",
+    albumName: raw?.album ? String(raw.album) : "",
+    duration: raw?.duration ? Math.floor(Number(raw.duration) / 1000) : 0,
+    pic: raw?.cover || raw?.pic ? String(raw.cover || raw.pic) : "",
+    _raw: raw || {}
+  };
+}
+
+function getFirstData(response) {
+  const data = response?.data;
+  if (Array.isArray(data)) return data[0] || null;
+  if (data && typeof data === "object" && data[0]) return data[0];
+  return null;
+}
+
+function normalizeKeyword(keyword) {
+  if (!keyword) return "";
+  return String(keyword)
+    .replace(/\([^)]*\)/g, "")
+    .replace(/\s+/g, "")
+    .replace(/[^\w\u4e00-\u9fa5]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function titleMatch(a, b) {
+  const na = normalizeKeyword(a);
+  const nb = normalizeKeyword(b);
+  if (!na || !nb) return true;
+  return na.includes(nb) || nb.includes(na);
+}
+
+function durationMatch(dur1, dur2, threshold = 5) {
+  if (!dur1 || !dur2) return true;
+  return Math.abs(Number(dur1) - Number(dur2)) <= threshold;
+}
+
+function buildSearchKeywords(songInfo) {
+  const keywords = [];
+  const name = songInfo?.name || "";
+  const album = songInfo?.albumName || songInfo?.album || "";
+  const singer = songInfo?.singer || "";
+  if (name && album) {
+    const kw = normalizeKeyword(name + album);
+    if (kw) keywords.push({ keyword: kw, strict: true });
+  }
+  if (name && singer) {
+    const kw = normalizeKeyword(name + singer);
+    if (kw) keywords.push({ keyword: kw, strict: true });
+  }
+  if (name) {
+    const kw = normalizeKeyword(name);
+    if (kw) keywords.push({ keyword: kw, strict: false });
+  }
+  return keywords;
+}
+
+function songInfoMatch(responseData, songInfo) {
+  const song = responseData?.song || responseData?.data?.song || "";
+  const singer = responseData?.singer || responseData?.data?.singer || "";
+  const album = responseData?.album || responseData?.data?.album || "";
+  if (!titleMatch(song, songInfo?.name || "")) return false;
+  if (songInfo?.singer && singer && !titleMatch(singer, songInfo.singer)) return false;
+  if ((songInfo?.albumName || songInfo?.album) && album && !titleMatch(album, songInfo.albumName || songInfo.album)) return false;
+  return true;
+}
+
+function parseMessageSongInfo(message) {
+  if (!message) return null;
+  const result = {};
+  const lines = String(message).split("\n");
+  for (const line of lines) {
+    if (line.startsWith("歌名：")) result.song = line.replace("歌名：", "").trim();
+    if (line.startsWith("歌手：")) result.singer = line.replace("歌手：", "").trim();
+    if (line.startsWith("专辑：")) result.album = line.replace("专辑：", "").trim();
+  }
+  return result.song ? result : null;
+}
+
+function validateUrl(url, sourceName) {
+  if (!url || typeof url !== "string") throw new Error(`${ERROR_CODES.NOT_FOUND}: ${sourceName}返回空URL`);
+  if (!HTTP_URL_REGEX.test(url.trim())) throw new Error(`${ERROR_CODES.PARAM_ERROR}: ${sourceName}非法URL格式`);
+  return url;
+}
+
+// v11.8 P1：缓存 key 加入 songId 维度，避免同名不同版本冲突
+function buildCacheKey(prefix, songInfo, quality = "") {
+  const id = songInfo?.id || songInfo?.songmid || songInfo?.hash || songInfo?.rid || "";
+  const name = songInfo?.name || "";
+  const singer = songInfo?.singer || "";
+  const album = songInfo?.albumName || songInfo?.album || "";
+  return `${prefix}_${id}_${name}_${singer}_${album}_${quality}`;
+}
+
+// v11.8 P1：缓存值记录实际音质 {url, quality}，命中/过期兜底时校验
+function getCachedUrl(cacheKey) { return successCache.get(cacheKey); }
+function setCachedUrl(cacheKey, url, quality) { successCache.set(cacheKey, { url, quality: quality || "128k" }); }
+function setFailCached(failKey) { failCache.set(failKey, true); }
+
+// ============================================================
+// 第六部分：音源实现
+// ============================================================
+
+/* 网易云官方 outer 直连（免费歌302直链，固定128k，VIP/无版权歌404自动跳过） */
+async function wyOuterGetUrl(platform, songId, quality, songInfo) {
+  if (platform !== "wy") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 网易云官方仅支持wy平台`);
+  const id = songId ?? songInfo?.id ?? songInfo?.songmid;
+  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 网易云官方缺少歌曲ID`);
+  const url = WY_OUTER_API.replace("{id}", encodeURIComponent(String(id)));
+  const res = await httpRequestWithRetry(url, {
+    method: "GET",
+    headers: { "User-Agent": getMobileUserAgent() },
+    timeout: TIMEOUT_CONFIG.parse,
+    follow_max: 5
+  });
+  const ct = String(res.headers?.["content-type"] || "");
+  if (res.statusCode !== 200 || !/audio|octet|mpeg/i.test(ct)) {
+    throw new Error(`${ERROR_CODES.NOT_FOUND}: 网易云该歌曲不可试听(可能需VIP)，跳过`);
+  }
+  return res.url || url;
+}
+
+/* 酷我官方直连（自研：搜索 r.s → rid → convert_url，固定128k真实mp3，无第三方） */
+function kuwoUnescape(text) {
+  return String(text || "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\\u([0-9a-fA-F]{4})/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .trim();
+}
+
+async function kuwoOfficialSearch(keyword, rn = 10) {
+  const url = `${KUWO_SEARCH_API}?client=kt&all=${encodeURIComponent(keyword)}&pn=0&rn=${rn}&ft=music&rformat=json&encoding=utf8`;
+  const res = await httpRequestWithRetry(url, {
+    method: "GET",
+    headers: { "User-Agent": getMobileUserAgent() },
+    timeout: TIMEOUT_CONFIG.search
+  });
+  const raw = typeof res.body === "string" ? res.body : String(res.body || "");
+  // 酷我返回 Python repr 风格(单引号)，清洗为 JSON
+  const cleaned = raw.replace(/'/g, '"');
+  let parsed = null;
+  try { parsed = JSON.parse(cleaned); } catch (e) { /* 解析失败走正则兜底 */ }
+  if (parsed && Array.isArray(parsed.abslist)) {
+    return parsed.abslist.map(item => ({
+      rid: String(item.MP3RID || "").replace("MP3_", ""),
+      name: kuwoUnescape(item.NAME),
+      singer: kuwoUnescape(item.ARTIST),
+      duration: Number(item.DURATION) || 0
+    })).filter(i => i.rid);
+  }
+  // 正则兜底
+  const items = [];
+  const blockRe = /\{'MP3RID':'MP3_(\d+)'/g;
+  let m;
+  while ((m = blockRe.exec(raw))) {
+    items.push({ rid: m[1], name: "", singer: "", duration: 0 });
+  }
+  return items;
+}
+
+async function kuwoOfficialConvert(rid) {
+  if (!rid) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 酷我官方缺少rid`);
+  const url = `${KUWO_CONVERT_API}?type=convert_url&rid=${encodeURIComponent(rid)}&format=mp3&response=url`;
+  const res = await httpRequestWithRetry(url, {
+    method: "GET",
+    headers: { "User-Agent": getMobileUserAgent() },
+    timeout: TIMEOUT_CONFIG.parse
+  });
+  const text = typeof res.body === "string" ? res.body.trim() : String(res.body || "").trim();
+  if (!text || text === "refuse request!" || !HTTP_URL_REGEX.test(text)) {
+    throw new Error(`${ERROR_CODES.NOT_FOUND}: 酷我官方convert_url未返回链接`);
+  }
+  return text;
+}
+
+async function kuwoOfficialGetUrl(platform, songId, quality, songInfo) {
+  if (platform !== "kw") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 酷我官方仅支持kw平台`);
+  if (!songInfo?.name) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 酷我官方需要歌曲名`);
+  const cacheKey = buildCacheKey("kwoff", songInfo, "128k");
+  const cached = getCachedUrl(cacheKey);
+  if (cached && cached.url) return cached.url;
+  const targetName = normalizeKeyword(songInfo.name);
+  const targetSinger = normalizeKeyword(songInfo.singer);
+  const items = await kuwoOfficialSearch(`${songInfo.name} ${songInfo.singer || ""}`.trim(), 10);
+  if (!items.length) throw new Error(`${ERROR_CODES.NOT_FOUND}: 酷我官方搜索无结果`);
+  // 匹配优先级：歌名精确 → 歌名包含 → 第一首；歌手/时长辅助校验
+  let match = null;
+  for (const item of items) {
+    if (normalizeKeyword(item.name) === targetName) { match = item; break; }
+  }
+  if (!match) {
+    for (const item of items) {
+      const n = normalizeKeyword(item.name);
+      if (n && n.includes(targetName)) { match = item; break; }
+    }
+  }
+  if (!match) match = items[0];
+  const url = await kuwoOfficialConvert(match.rid);
+  setCachedUrl(cacheKey, url, "128k");
+  return url;
+}
+
+/* ikun 服务器源（需卡密，默认关闭；填入 IKUN_API_KEY 并开启开关后生效） */
+async function ikunGetUrl(platform, songId, quality, songInfo) {
+  if (!IKUN_API_KEY) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: ikun未配置卡密`);
+  if (platform !== "kw" && platform !== "wy") throw new Error(`${ERROR_CODES.PARAM_ERROR}: ikun仅支持kw/wy平台`);
+  const id = songInfo?.hash ?? songInfo?.songmid ?? songId;
+  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: ikun缺少歌曲ID`);
+  const url = `${IKUN_API}/url?source=${encodeURIComponent(platform)}&songId=${encodeURIComponent(id)}&quality=${encodeURIComponent(quality || "128k")}`;
+  const res = await httpRequestWithRetry(url, {
+    method: "GET",
+    headers: { "Content-Type": "application/json", "User-Agent": getMobileUserAgent(), "X-Request-Key": IKUN_API_KEY },
+    timeout: TIMEOUT_CONFIG.parse,
+    follow_max: 5
+  });
+  const body = res.body;
+  if (!body || typeof body !== "object" || Number.isNaN(Number(body.code))) throw new Error(`${ERROR_CODES.SERVER_ERROR}: ikun返回无效`);
+  const code = Number(body.code);
+  if (code === 200 && body.url) return body.url;
+  if (code === 403) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: ikun卡密失效/鉴权失败`);
+  if (code === 429) throw new Error(`${ERROR_CODES.RATE_LIMIT}: ikun请求过频`);
+  throw new Error(`${ERROR_CODES.NOT_FOUND}: ikun ${body.message || "获取URL失败"}`);
+}
+
+/* GD Studio（v11.8接入：仅wy，br=999真实flac/br=320 320k/br=128 128k；限5min50次，仅用于wy高音质链，高音质优先、不进128k兜底竞速） */
+async function gdWyGetUrl(platform, songId, quality, songInfo) {
+  if (platform !== "wy") throw new Error(`${ERROR_CODES.PARAM_ERROR}: GD Studio仅支持网易云`);
+  const id = songId ?? songInfo?.id;
+  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 缺少wy songId`);
+  const q = String(quality || "flac").toLowerCase();
+  const gdBrMap = { "128k": "128", "192k": "320", "320k": "320", flac: "999", flac24bit: "999", hires: "999" };
+  const br = gdBrMap[q] || "320";
+  const url = `${GD_API}&types=url&source=netease&id=${encodeURIComponent(id)}&br=${br}`;
+  const res = await httpRequestWithRetry(url, {
+    method: "GET",
+    headers: { "User-Agent": "LX-Music-Mobile", Accept: "application/json" },
+    timeout: TIMEOUT_CONFIG.parse
+  });
+  const body = res.body;
+  if (!body || typeof body !== "object" || !body.url) throw new Error((body && body.message) || `${ERROR_CODES.NOT_FOUND}: GD Studio未返回可用URL`);
+  return body.url;
+}
+
+/* 星海备（实测域名不可解析，默认关闭，保留函数便于恢复） */
+async function xinghaiBackupGetUrl(platform, songId, quality, songInfo) {
+  const source = PLATFORM_TO_XINGHAI_BACKUP[platform];
+  if (!source) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 星海备不支持该平台`);
+  const id = songId ?? getHashOrMid(songInfo);
+  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 缺少songId`);
+  const selectedQuality = selectQuality(quality, ["128k", "320k"]);
+  return `${XINGHAI_BACKUP_API}?source=${encodeURIComponent(source)}&id=${encodeURIComponent(id)}&type=url&br=${encodeURIComponent(selectedQuality)}`;
+}
+
+/* 星海后端主域聚合（v11.8：仅 kw、仅128k；code==200→url；wy签名URL本机403故不支持wy） */
+function xinghaiBackendToken() {
+  try {
+    const payload = {
+      device_id: 'lx-' + Math.random().toString(36).substring(2, 10),
+      ip: '0.0.0.0',
+      timestamp: Math.floor(Date.now() / 1000),
+      random: Math.random().toString(36).substring(2, 12)
+    };
+    if (globalThis.lx?.utils?.buffer?.from) {
+      const buf = globalThis.lx.utils.buffer.from(JSON.stringify(payload), 'utf-8');
+      return globalThis.lx.utils.buffer.bufToString(buf, 'base64');
+    }
+    return btoa(JSON.stringify(payload));
+  } catch (e) {
+    return '';
+  }
+}
+async function xinghaiBackendGetUrl(platform, songId, quality, songInfo) {
+  if (platform !== "kw") {
+    throw new Error(`${ERROR_CODES.PARAM_ERROR}: 星海后端主域仅接入kw(wy签名URL本机403疑绑定后端出口IP，需家庭宽带自验后再开)`);
+  }
+  // 仅128k可用；高音质请求在此直接失败，让上层降级到下一级音质/下一源
+  if (String(quality || "128k").toLowerCase() !== "128k") {
+    throw new Error(`${ERROR_CODES.NOT_FOUND}: 星海后端仅支持kw 128k，高音质跳过`);
+  }
+  const id = songId ?? getHashOrMid(songInfo) ?? "1";
+  const params = {
+    source: "kw",
+    name: songInfo?.name || '',
+    singer: songInfo?.singer || '',
+    songmid: id,
+    interval: songInfo?.interval || songInfo?.duration || '',
+    albumName: songInfo?.albumName || songInfo?.album || '',
+    quality: '128k'
+  };
+  const query = Object.keys(params).map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join('&');
+  const res = await httpRequestWithRetry(`${XINGHAI_BACKEND_API}?${query}`, {
+    method: "GET",
+    headers: {
+      "X-Token": xinghaiBackendToken(),
+      "X-Client": "lx-aggregate/11.7",
+      "User-Agent": "LX-Music-Mobile"
+    },
+    timeout: TIMEOUT_CONFIG.parse
+  });
+  const body = res.body;
+  if (!body || typeof body !== "object") throw new Error(`${ERROR_CODES.SERVER_ERROR}: 星海后端返回无效`);
+  if (Number(body.code) !== 200 || !body.url) throw new Error(body.msg || `${ERROR_CODES.NOT_FOUND}: 星海后端无可用链接`);
+  return body.url;
+}
+
+/* Huibq（实测仅酷我真实，其他平台假兜底，默认关闭） */
+async function huibqGetUrl(platform, songId, quality, songInfo) {
+  if (!HUIBQ_API || !HUIBQ_REQUEST_KEY) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: Huibq未配置`);
+  const songIdVal = songInfo?.hash ?? songInfo?.songmid ?? songId;
+  if (!songIdVal) throw new Error(`${ERROR_CODES.PARAM_ERROR}: Huibq缺少ID`);
+  const selectedQuality = selectQuality(quality, ["128k", "320k"]);
+  const url = `${HUIBQ_API}/url/${platform}/${encodeURIComponent(songIdVal)}/${encodeURIComponent(selectedQuality)}`;
+  const res = await httpRequestWithRetry(url, {
+    method: "GET",
+    headers: { "Content-Type": "application/json", "User-Agent": getMobileUserAgent(), "X-Request-Key": HUIBQ_REQUEST_KEY },
+    timeout: TIMEOUT_CONFIG.parse
+  });
+  const body = res.body;
+  if (!body || typeof body !== "object" || Number.isNaN(Number(body.code))) throw new Error(`${ERROR_CODES.SERVER_ERROR}: Huibq返回无效`);
+  if (Number(body.code) !== 0 || !body.url) throw new Error(body.msg || `${ERROR_CODES.NOT_FOUND}: Huibq未返回URL`);
+  return body.url;
+}
+
+/* 聆川（未配置，默认关闭） */
+async function lingchuanGetUrl(platform, songId, quality, songInfo) {
+  if (!LINGCHUAN_API) throw new Error(`${ERROR_CODES.CONFIG_ERROR}: 聆川未配置`);
+  const hashOrMid = songInfo?.hash ?? songInfo?.songmid;
+  if (!hashOrMid) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 聆川缺少hash/songmid`);
+  const selectedQuality = selectQuality(quality, ["320k", "128k"]);
+  const url = `${LINGCHUAN_API}/url?source=${encodeURIComponent(platform)}&songId=${encodeURIComponent(hashOrMid)}&quality=${encodeURIComponent(selectedQuality)}`;
+  const res = await httpRequestWithRetry(url, {
+    method: "GET",
+    headers: { "Content-Type": "application/json", "User-Agent": getMobileUserAgent() },
+    follow_max: 5,
+    timeout: TIMEOUT_CONFIG.parse
+  });
+  const body = res.body;
+  if (!body || typeof body !== "object" || Number.isNaN(Number(body.code))) throw new Error(`${ERROR_CODES.SERVER_ERROR}: 聆川返回无效`);
+  if (Number(body.code) !== 200 || !body.url) throw new Error(body.message || `${ERROR_CODES.NOT_FOUND}: 聆川未返回URL`);
+  return body.url;
+}
+
+/* 溯音QQ（实测-403维护中，默认关闭） */
+async function suyinQQGetUrl(songInfo, quality) {
+  const qqId = getQQSongId(songInfo);
+  if (!qqId) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音QQ缺少songmid/id`);
+  const normalizedQuality = qualityToSuyinQQ(quality);
+  const startBr = QUALITY_TO_SUYIN_QQ_BR[normalizedQuality] || QUALITY_TO_SUYIN_QQ_BR["128k"];
+  const brList = [startBr, 4, 5, 7]
+    .filter((val, idx, arr) => arr.indexOf(val) === idx && val >= startBr)
+    .sort((a, b) => a - b);
+  let lastError = null;
+  for (const br of brList) {
+    try {
+      const reqParams = { key: SUYIN_QQ_KEY, type: "json", br, n: 1 };
+      if (qqId.type === "mid") reqParams.mid = qqId.value;
+      else reqParams.songid = qqId.value;
+      const res = await httpGet(SUYIN_QQ_API, reqParams, 'parse');
+      if (res?.music) return res.music;
+      if (res?.url) return res.url;
+      if (res?.message) {
+        const match = String(res.message).match(/音频链接[：:](.+?)(?:\n|$)/);
+        if (match && match[1]) return match[1].trim();
+      }
+      throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音QQ未找到音频链接`);
+    } catch (e) { lastError = e; }
+  }
+  throw lastError || new Error(`${ERROR_CODES.NOT_FOUND}: 溯音QQ全部音质尝试失败`);
+}
+
+/* 溯音163（免费歌真实128k直链，VIP歌url:null自动跳过，默认开启） */
+async function suyin163GetUrl(songInfo) {
+  const id = songInfo?.songmid || songInfo?.id;
+  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音163缺少songmid/id`);
+  const res = await httpGet(SUYIN_163_API, { id }, 'parse');
+  if (res?.code === 0 && res?.data) {
+    const item = Array.isArray(res.data) ? res.data[0] : res.data;
+    if (item?.url) return item.url;
+  }
+  throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音163获取失败`);
+}
+
+/* 溯音酷我（实测可用：核心音源 + 全平台兜底，支持flac/320k/128k） */
+async function suyinKuwoSearch(keyword, br, songInfo = null) {
+  const res = await httpGet(SUYIN_KUWO_API, { msg: keyword, n: 1, br }, 'parse');
+  if (res?.data?.url) {
+    if (songInfo && !songInfoMatch(res, songInfo)) throw new Error(`${ERROR_CODES.MISMATCH}: 溯音酷我歌曲信息不匹配`);
+    return res.data.url;
+  }
+  if (res?.message) {
+    const match = String(res.message).match(/音乐链接[：:](\S+)/);
+    if (match && match[1]) {
+      if (songInfo) {
+        const parsed = parseMessageSongInfo(res.message);
+        if (parsed && !songInfoMatch(parsed, songInfo)) throw new Error(`${ERROR_CODES.MISMATCH}: 溯音酷我歌曲信息不匹配`);
+      }
+      return match[1];
+    }
+  }
+  throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音酷我未找到链接`);
+}
+
+async function suyinKuwoGetUrl(songInfo, quality) {
+  if (!songInfo?.name) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音酷我需要歌曲名`);
+  const cacheKey = buildCacheKey("kw", songInfo, quality);
+  const cached = getCachedUrl(cacheKey);
+  if (cached && cached.url) return cached.url;
+  const selectedQuality = selectQuality(quality, ["flac", "320k", "128k"]);
+  const br = QUALITY_TO_KUWO_BR[selectedQuality] || 1;
+  const keywords = buildSearchKeywords(songInfo);
+  let lastError = null;
+  for (const item of keywords) {
+    try {
+      const url = await suyinKuwoSearch(item.keyword, br, item.strict ? songInfo : null);
+      if (url) {
+        // v11.9 P0：解析出的酷我CDN链接必须Range可播，否则视为签名过期死链(410)，不缓存、不计成功，继续下一源
+        if (!await isAudioPlayable(url, 2500)) {
+          throw new Error(`${ERROR_CODES.NOT_FOUND}: 溯音酷我签名URL已过期(CDN 410)，不可播`);
+        }
+        setCachedUrl(cacheKey, url, selectedQuality);
+        return url;
+      }
+    } catch (e) { lastError = e; }
+  }
+  throw lastError || new Error(`${ERROR_CODES.NOT_FOUND}: 溯音酷我失败`);
+}
+
+/* 溯音咪咕（实测502，默认关闭） */
+async function suyinMiguGetUrl(songInfo) {
+  if (!songInfo?.name) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音咪咕需要歌曲名`);
+  const cacheKey = buildCacheKey("mg", songInfo);
+  const cached = getCachedUrl(cacheKey);
+  if (cached && cached.url) return cached.url;
+  const keywords = buildSearchKeywords(songInfo);
+  let lastError = null;
+  for (const item of keywords) {
+    try {
+      const res = await httpGet(SUYIN_MIGU_API, { gm: item.keyword, n: 1, num: 1, type: "json" }, 'parse');
+      if (res?.code === 200 && res?.musicInfo) {
+        if (item.strict && !songInfoMatch(res, songInfo)) throw new Error(`${ERROR_CODES.MISMATCH}: 溯音咪咕歌曲信息不匹配`);
+        setCachedUrl(cacheKey, res.musicInfo, "128k");
+        return res.musicInfo;
+      }
+    } catch (e) { lastError = e; }
+  }
+  throw lastError || new Error(`${ERROR_CODES.NOT_FOUND}: 溯音咪咕失败`);
+}
+
+/* 溯音统一入口 */
+async function suyinGetUrl(platform, songId, quality, songInfo) {
+  switch (platform) {
+    case "tx": return suyinQQGetUrl(songInfo, quality);
+    case "wy": return suyin163GetUrl(songInfo);
+    case "kw": return suyinKuwoGetUrl(songInfo, quality);
+    case "mg": return suyinMiguGetUrl(songInfo);
+    default: throw new Error(`${ERROR_CODES.PARAM_ERROR}: 溯音不支持该平台`);
+  }
+}
+
+/* 长青SVIP（v11.9实测仅kw恢复：302→car-er.kuwo.cn新鲜mp3；wy/tx/kg/mg仍403/401/404，不可接） */
+async function changqingGetUrl(platform, songId, quality, songInfo) {
+  if (platform !== "kw") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 长青今日仅kw恢复(其余平台仍403/401/404)`);
+  const id = getPlatformSongId(platform, songInfo);
+  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 长青缺少kw rid`);
+  // 仅128k测通，固定standard级别，忽略请求音质
+  const target = CHANGQING_URL_TEMPLATES.kw.replace("{id}", encodeURIComponent(String(id))).replace("{level}", encodeURIComponent("standard"));
+  // v11.9：跟随302取car-er.kuwo.cn新鲜mp3直链（Range轻量校验，不下载全曲）
+  const res = await httpRequestWithRetry(target, {
+    method: "GET",
+    headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
+    timeout: TIMEOUT_CONFIG.parse,
+    follow_max: 5
+  });
+  const finalUrl = res.url || target;
+  if (!HTTP_URL_REGEX.test(finalUrl) || /kw\.php/.test(finalUrl)) {
+    throw new Error(`${ERROR_CODES.NOT_FOUND}: 长青kw未跟随到音频直链`);
+  }
+  return finalUrl;
+}
+
+/* 念心SVIP（v11.9实测仅kw恢复：302→car-er.kuwo.cn新鲜mp3；其余平台仍404，不可接） */
+async function nianxinGetUrl(platform, songId, quality, songInfo) {
+  if (platform !== "kw") throw new Error(`${ERROR_CODES.PARAM_ERROR}: 念心今日仅kw恢复(其余平台仍404)`);
+  const id = getPlatformSongId(platform, songInfo);
+  if (!id) throw new Error(`${ERROR_CODES.PARAM_ERROR}: 念心缺少kw rid`);
+  const target = NIANXIN_URL_TEMPLATES.kw.replace("{id}", encodeURIComponent(String(id))).replace("{level}", encodeURIComponent("standard"));
+  const res = await httpRequestWithRetry(target, {
+    method: "GET",
+    headers: { "User-Agent": getMobileUserAgent(), "Range": "bytes=0-1023" },
+    timeout: TIMEOUT_CONFIG.parse,
+    follow_max: 5
+  });
+  const finalUrl = res.url || target;
+  if (!HTTP_URL_REGEX.test(finalUrl) || /nxinxz\.com/.test(finalUrl)) {
+    throw new Error(`${ERROR_CODES.NOT_FOUND}: 念心kw未跟随到音频直链`);
+  }
+  return finalUrl;
+}
+
+function getPlatformSongId(platform, songInfo) {
+  if (platform === "kg") return songInfo?.hash || songInfo?.songmid || songInfo?.id || songInfo?.rid || songInfo?.mid || null;
+  if (platform === "tx") {
+    const qqId = getQQSongId(songInfo);
+    if (qqId?.value) return qqId.value;
+  }
+  return songInfo?.songmid || songInfo?.id || songInfo?.songId || songInfo?.rid || songInfo?.hash || null;
+}
+
+// ============================================================
+// 第七部分：音源注册表 + 调度（源级音质过滤 + 竞速回退 + 6s整体超时）
+// ============================================================
+// v11.8 P0-1：每个源标注 maxQuality 真实能力；buildSourceChain 按请求音质过滤，杜绝128k源冒充flac竞速
+const SOURCE_HANDLERS = {
+  gdWy: { id: "gdWy", name: "GD Studio(网易)", fn: gdWyGetUrl, maxQuality: "flac" },
+  wyOuter: { id: "wyOuter", name: "网易云官方", fn: wyOuterGetUrl, maxQuality: "128k" },
+  kuwoOfficial: { id: "kuwoOfficial", name: "酷我官方直连", fn: kuwoOfficialGetUrl, maxQuality: "128k" },
+  ikun: { id: "ikun", name: "ikun", fn: ikunGetUrl, maxQuality: "flac" },
+  xinghaiBackup: { id: "xinghaiBackup", name: "星海备", fn: xinghaiBackupGetUrl, maxQuality: "128k" },
+  xinghaiBackend: { id: "xinghaiBackend", name: "星海后端", fn: xinghaiBackendGetUrl, maxQuality: "128k" },
+  huibq: { id: "huibq", name: "Huibq", fn: huibqGetUrl, maxQuality: "320k" },
+  lingchuan: { id: "lingchuan", name: "聆川", fn: lingchuanGetUrl, maxQuality: "320k" },
+  suyinQQ: { id: "suyinQQ", name: "溯音QQ", fn: (platform, songId, quality, songInfo) => suyinGetUrl("tx", songId, quality, songInfo), maxQuality: "flac" },
+  suyin163: { id: "suyin163", name: "溯音163", fn: (platform, songId, quality, songInfo) => suyinGetUrl("wy", songId, quality, songInfo), maxQuality: "128k" },
+  suyinKuwo: { id: "suyinKuwo", name: "溯音酷我", fn: (platform, songId, quality, songInfo) => suyinKuwoGetUrl(songInfo, quality), maxQuality: "flac" },
+  suyinMigu: { id: "suyinMigu", name: "溯音咪咕", fn: (platform, songId, quality, songInfo) => suyinGetUrl("mg", songId, quality, songInfo), maxQuality: "flac" },
+  changqingVip: { id: "changqingVip", name: "长青kw", fn: changqingGetUrl, maxQuality: "128k" },
+  nianxinVip: { id: "nianxinVip", name: "念心kw", fn: nianxinGetUrl, maxQuality: "128k" }
+};
+
+// 构建音源链：按平台 + 请求音质过滤源能力（maxQuality >= 请求音质），高音质源在前
+function buildSourceChain(platform, quality) {
+  const chain = [];
+  const t = runtimeToggles;
+  const q = String(quality || "128k").toLowerCase();
+  const canDo = (h) => qualityRank(h.maxQuality) >= qualityRank(q);
+  const push = (h) => { if (h && canDo(h)) chain.push(h); };
+
+  if (platform === "kw") {
+    // 高音质(flac/320k)：只有溯音酷我；128k：溯音酷我 + 星海后端 + 酷我官方 + 长青 + 念心 多源竞速兜底
+    if (t.suyinKuwo) push(SOURCE_HANDLERS.suyinKuwo);
+    if (t.xinghaiBackend) push(SOURCE_HANDLERS.xinghaiBackend);
+    if (t.kuwoOfficial) push(SOURCE_HANDLERS.kuwoOfficial);
+    // v11.9：长青/念心 kw 128k，排在现有稳定源之后
+    if (t.changqingVip) push(SOURCE_HANDLERS.changqingVip);
+    if (t.nianxinVip) push(SOURCE_HANDLERS.nianxinVip);
+    if (t.ikun) push(SOURCE_HANDLERS.ikun);
+  }
+  if (platform === "wy") {
+    // 高音质(flac/320k)：GD Studio 优先(高音质补充)，suyinKuwo 搜索兜底；
+    // 128k：suyin163 + wyOuter 官方直连优先（GD Studio 不进128k链，省配额）
+    if (t.gdWy && (q === "flac" || q === "flac24bit" || q === "320k" || q === "hires")) push(SOURCE_HANDLERS.gdWy);
+    if (t.suyin163) push(SOURCE_HANDLERS.suyin163);
+    if (t.wyOuter) push(SOURCE_HANDLERS.wyOuter);
+    if (t.ikun) push(SOURCE_HANDLERS.ikun);
+  }
+  // 全平台兜底（kw 已在上面 push，这里其余平台追加）
+  if (t.suyinKuwo && platform !== "kw") push(SOURCE_HANDLERS.suyinKuwo);
+  // 其他平台/备用源
+  if (t.suyinQQ && platform === "tx") push(SOURCE_HANDLERS.suyinQQ);
+  if (t.suyinMigu && platform === "mg") push(SOURCE_HANDLERS.suyinMigu);
+  if (t.xinghaiBackup && platform !== "kg") push(SOURCE_HANDLERS.xinghaiBackup);
+  // 长青/念心已在 kw 块内按 kw-only 顺序 push（maxQuality=128k，仅进kw 128k链）
+  if (t.huibq) push(SOURCE_HANDLERS.huibq);
+  if (t.lingchuan) push(SOURCE_HANDLERS.lingchuan);
+  return chain;
+}
+
+function sortChainByHealth(chain) {
+  return chain.slice().sort((a, b) => {
+    const sa = getSourceStats(a.id);
+    const sb = getSourceStats(b.id);
+    const rateDiff = sb.successRate - sa.successRate;
+    if (Math.abs(rateDiff) > 0.05) return rateDiff;
+    return sa.avgTime - sb.avgTime;
+  });
+}
+
+function raceFirst(promises) {
+  return new Promise((resolve, reject) => {
+    let remaining = promises.length;
+    let lastError = null;
+    for (const p of promises) {
+      Promise.resolve(p).then(resolve, e => {
+        lastError = e;
+        if (--remaining === 0) reject(lastError);
+      });
+    }
+  });
+}
+
+async function wrapExecute(handler, platform, songInfo, quality) {
+  if (!canExecute(handler.id)) {
+    throw new Error(`${ERROR_CODES.RATE_LIMIT}: 音源[${handler.name}]已熔断`);
+  }
+  const startTime = Date.now();
+  try {
+    const url = await handler.fn(platform, getHashOrMid(songInfo), quality, songInfo);
+    recordSuccess(handler.id, Date.now() - startTime);
+    const finalUrl = validateUrl(url, handler.name);
+    logInfo(`[${handler.name}] 解析成功: ${songInfo?.name || ""} 音质[${quality || "128k"}]`);
+    return finalUrl;
+  } catch (e) {
+    recordFailure(handler.id);
+    throw e;
+  }
+}
+
+// v11.8 P0-5：fallbackRace 加 6s 整体超时；超时后继续 rest 串行
+async function fallbackRace(chain, platform, songInfo, quality) {
+  if (chain.length === 1) {
+    return wrapExecute(chain[0], platform, songInfo, quality);
+  }
+  const firstBatch = chain.slice(0, 3);
+  const rest = chain.slice(3);
+  const errors = [];
+  let timeoutHandle;
+  const overallTimeout = new Promise((_, rej) => {
+    timeoutHandle = setTimeout(() => rej(new Error(`RACE_TIMEOUT:${RACE_OVERALL_TIMEOUT_MS}ms整体超时`)), RACE_OVERALL_TIMEOUT_MS);
+  });
+  try {
+    const winner = await Promise.race([
+      raceFirst(firstBatch.map(h => wrapExecute(h, platform, songInfo, quality))),
+      overallTimeout
+    ]);
+    clearTimeout(timeoutHandle);
+    return winner;
+  } catch (e) { errors.push(e.message); }
+  for (const handler of rest) {
+    try {
+      return await wrapExecute(handler, platform, songInfo, quality);
+    } catch (e) { errors.push(`${handler.name}: ${e.message}`); }
+  }
+  throw new Error(errors.join("; "));
+}
+
+// v11.8 P0-4：请求音质放首位，再按 QUALITY_PRIORITY 向下降级，截到≤3级；flac24bit/192k不再被短路
+function buildQualityChain(requested) {
+  const req = String(requested || "flac").toLowerCase();
+  if (QUALITY_FIRST) {
+    const chain = [req];
+    const idx = QUALITY_PRIORITY.indexOf(req);
+    if (idx >= 0) {
+      for (let i = idx + 1; i < QUALITY_PRIORITY.length && chain.length < 3; i++) {
+        chain.push(QUALITY_PRIORITY[i]);
+      }
+    } else {
+      for (const q of ["flac", "320k", "128k"]) {
+        if (!chain.includes(q) && chain.length < 3) chain.push(q);
+      }
+    }
+    return chain;
+  }
+  const req2 = String(requested || "128k").toLowerCase();
+  const idx2 = QUALITY_PRIORITY.indexOf(req2);
+  const start = idx2 >= 0 ? idx2 : QUALITY_PRIORITY.length - 1;
+  const chain = [];
+  for (let i = start; i < QUALITY_PRIORITY.length; i++) {
+    chain.push(QUALITY_PRIORITY[i]);
+  }
+  if (!chain.includes(req2)) chain.unshift(req2);
+  return chain;
+}
+
+async function getUrlWithFallback(platform, songInfo, quality) {
+  if (!platform || typeof platform !== "string" || !PLATFORM_QUALITIES[platform]) {
+    throw new Error(`${ERROR_CODES.PARAM_ERROR}: 无效的平台参数`);
+  }
+  if (!songInfo || typeof songInfo !== "object") {
+    throw new Error(`${ERROR_CODES.PARAM_ERROR}: 无效的歌曲信息`);
+  }
+
+  const cacheKey = buildCacheKey(platform, songInfo, quality);
+
+  // 1. 成功缓存命中（缓存值带实际音质）
+  const cached = getCachedUrl(cacheKey);
+  if (cached && cached.url) return cached.url;
+
+  // 2. 失败缓存命中
+  const failKey = buildCacheKey(`fail_${platform}`, songInfo, quality);
+  if (failCache.get(failKey)) {
+    throw new Error(`${ERROR_CODES.NOT_FOUND}: 该请求5分钟内已知失败，跳过`);
+  }
+
+  const errors = [];
+
+  // 3. 音质降级链（请求音质首位→向下降级；链内按源能力过滤，末级必有源）
+  const qualityChain = buildQualityChain(quality || (QUALITY_FIRST ? "flac" : "128k"));
+  for (const q of qualityChain) {
+    const selectedQuality = selectQuality(q, PLATFORM_QUALITIES[platform]);
+    const chain = sortChainByHealth(buildSourceChain(platform, selectedQuality));
+    if (!chain.length) {
+      errors.push(`[${q}] 无可用音源`);
+      continue;
+    }
+    try {
+      const url = await fallbackRace(chain, platform, songInfo, selectedQuality);
+      setCachedUrl(cacheKey, url, selectedQuality); // v11.8：记录实际音质
+      return url;
+    } catch (e) {
+      errors.push(`[${q}] ${e.message}`);
+    }
+  }
+
+  // 4. 过期缓存兜底：仅当过期记录的实际音质不低于请求音质时才返回（防128k冒充flac）
+  if (successCache.hasExpired(cacheKey)) {
+    const expired = successCache.getExpired(cacheKey);
+    if (expired && expired.url) {
+      if (qualityRank(expired.quality || "128k") >= qualityRank(quality)) {
+        logWarn(`全部音源失败，返回过期缓存兜底(缓存音质${expired.quality}, 请求${quality})`);
+        return expired.url;
+      }
+      logWarn(`过期缓存音质(${expired.quality})低于请求(${quality})，不兜底`);
+    }
+  }
+
+  // 5. 记录失败缓存
+  setFailCached(failKey);
+  throw new Error(`${ERROR_CODES.NOT_FOUND}: 所有源均失败 [${errors.join(" | ")}]`);
+}
+
+// ============================================================
+// 第八部分：音源配置上报 + 事件监听（洛雪官方协议）
+// ============================================================
+const sourceConfig = {};
+const PLATFORM_NAMES = {
+  wy: "网易云音乐", tx: "QQ音乐", kw: "酷我音乐", kg: "酷狗音乐", mg: "咪咕音乐"
+};
+Object.keys(PLATFORM_QUALITIES).forEach(platform => {
+  sourceConfig[platform] = {
+    name: PLATFORM_NAMES[platform],
+    type: "music",
+    actions: ["musicUrl"],
+    qualitys: REPORT_QUALITIES[platform] || ["128k"] // v11.8 P0-6：按真实能力裁剪
+  };
+});
+
+on(EVENT_NAMES.request, ({ action, source, info }) => {
+  if (action !== "musicUrl") {
+    return Promise.reject(new Error(`${ERROR_CODES.PARAM_ERROR}: action not support`));
+  }
+  if (!info?.musicInfo) {
+    return Promise.reject(new Error(`${ERROR_CODES.PARAM_ERROR}: 请求参数不完整`));
+  }
+  return getUrlWithFallback(source, info.musicInfo, info.type || (QUALITY_FIRST ? "flac" : "128k"))
+    .catch(err => Promise.reject(err));
+});
+
+send(EVENT_NAMES.inited, {
+  status: true,
+  openDevTools: false,
+  sources: sourceConfig
+});
+
+logInfo(`豆包定制聚合音源 v11.11 已加载，上报 ${Object.keys(sourceConfig).length} 个音源；溯音酷我128k恢复·kw五路兜底满编；探测歌曲池轮换(晴天/海阔天空/稻香)防风控；v11.10双音质分域探测/音质校验/音质优先均保留`);
+
+// 启动健康探测（全自动自愈）
+startHealthCheck();
+
       }).call(sb, lx, sb, sb, sb, sb, sb.console);
     } catch (e) { st.handler = null; }
   })();
