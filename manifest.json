@@ -1,49 +1,51 @@
 {
-  "v": 202612232300,
-  "updated": "2026-12-23 23:00:08",
+  "v": 202612240700,
+  "updated": "2026-12-24 07:00:13",
   "sources": [
     {
       "n": "宇宙音源",
       "v": "1.0.3",
       "a": "Toskysun",
-      "s": 41.3,
+      "s": 50.37,
       "caps": {
         "kw": 4,
         "kg": 4,
         "tx": 4,
-        "wy": 4
+        "wy": 4,
+        "mg": 4
       },
       "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
       "md5": "f410cf441a271227eef1c97f1e203a4d"
     },
     {
-      "n": "fish_music",
-      "v": "1.10.0",
-      "a": "大鱼吃小鱼",
-      "s": 40.35,
+      "n": "豆包定制[聚合音源]",
+      "v": "11.11 接口满编版",
+      "a": "豆包定制",
+      "s": 48.89,
       "caps": {
-        "kw": 1,
+        "kw": 4,
+        "kg": 4,
+        "tx": 4,
+        "wy": 4,
+        "mg": 4
+      },
+      "f": "members/juhesource.js",
+      "md5": "ecd05e32b25be0c7ac8604e09561fbdd"
+    },
+    {
+      "n": "fish_music",
+      "v": "1.9.0",
+      "a": "大鱼吃小鱼",
+      "s": 44.54,
+      "caps": {
+        "kw": 3,
         "kg": 4,
         "tx": 3,
         "wy": 3,
         "mg": 4
       },
       "f": "members/fish-music.js",
-      "md5": "9dddc9c2cf2c8e35b2387948348886dc"
-    },
-    {
-      "n": "豆包定制[聚合音源]",
-      "v": "11.11 接口满编版",
-      "a": "豆包定制",
-      "s": 39.7,
-      "caps": {
-        "kw": 4,
-        "kg": 4,
-        "tx": 4,
-        "wy": 4
-      },
-      "f": "members/juhesource.js",
-      "md5": "ecd05e32b25be0c7ac8604e09561fbdd"
+      "md5": "f1a0e1d1f23cb14f3815171930ff8a26"
     }
   ]
 }
