@@ -1,26 +1,42 @@
 {
-  "v": 202612242300,
-  "updated": "2026-12-24 23:00:09",
+  "v": 202612250700,
+  "updated": "2026-12-25 07:00:18",
   "sources": [
     {
       "n": "宇宙音源",
       "v": "1.0.3",
       "a": "Toskysun",
-      "s": 41.3,
+      "s": 50.56,
       "caps": {
         "kw": 4,
         "kg": 4,
         "tx": 4,
-        "wy": 4
+        "wy": 4,
+        "mg": 4
       },
       "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
       "md5": "f410cf441a271227eef1c97f1e203a4d"
     },
     {
+      "n": "豆包定制[聚合音源]",
+      "v": "11.11 接口满编版",
+      "a": "豆包定制",
+      "s": 46.89,
+      "caps": {
+        "kw": 4,
+        "kg": 4,
+        "tx": 4,
+        "wy": 3,
+        "mg": 4
+      },
+      "f": "members/juhesource.js",
+      "md5": "ecd05e32b25be0c7ac8604e09561fbdd"
+    },
+    {
       "n": "fish_music",
-      "v": "1.10.1",
+      "v": "1.10.0",
       "a": "大鱼吃小鱼",
-      "s": 40.32,
+      "s": 40.52,
       "caps": {
         "kw": 1,
         "kg": 4,
@@ -29,21 +45,7 @@
         "mg": 4
       },
       "f": "members/fish-music.js",
-      "md5": "971c20415d478466e4288ec852ec0bf6"
-    },
-    {
-      "n": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
-      "v": "260925",
-      "a": "hello world",
-      "s": 37.78,
-      "caps": {
-        "kw": 4,
-        "kg": 3,
-        "tx": 4,
-        "wy": 4
-      },
-      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
-      "md5": "e093f5d0c64bedad446c522b052a1c43"
+      "md5": "9dddc9c2cf2c8e35b2387948348886dc"
     }
   ]
 }
