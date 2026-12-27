@@ -1,12 +1,27 @@
 {
-  "v": 202612272300,
-  "updated": "2026-12-27 23:00:03",
+  "v": 202612280700,
+  "updated": "2026-12-28 07:00:04",
   "sources": [
+    {
+      "n": "宇宙音源",
+      "v": "1.0.3",
+      "a": "Toskysun",
+      "s": 50.51,
+      "caps": {
+        "kw": 4,
+        "kg": 4,
+        "tx": 4,
+        "wy": 4,
+        "mg": 4
+      },
+      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
+      "md5": "f410cf441a271227eef1c97f1e203a4d"
+    },
     {
       "n": "fish_music",
       "v": "1.10.5",
       "a": "大鱼吃小鱼",
-      "s": 46.06,
+      "s": 46.3,
       "caps": {
         "kw": 3,
         "kg": 4,
@@ -18,32 +33,18 @@
       "md5": "3e646738127a200e6523a120c83a9511"
     },
     {
-      "n": "宇宙音源",
-      "v": "1.0.3",
-      "a": "Toskysun",
-      "s": 41.31,
-      "caps": {
-        "kw": 4,
-        "kg": 4,
-        "tx": 4,
-        "wy": 4
-      },
-      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
-      "md5": "f410cf441a271227eef1c97f1e203a4d"
-    },
-    {
-      "n": "HYWmusic_公益版",
-      "v": "v1.3.2",
-      "a": "Ryn",
-      "s": 39.06,
+      "n": "回避聚合V0.0.1",
+      "v": "",
+      "a": "",
+      "s": 33.2,
       "caps": {
         "kw": 4,
         "kg": 3,
         "tx": 4,
-        "wy": 4
+        "wy": 2
       },
-      "f": "members/hywmusic-gongyi.js",
-      "md5": "bd4ff9891cd4424d31e71744060d6c5e"
+      "f": "members/juhev0-0-1.js",
+      "md5": "059857c579536efd6bad491fef7eb60f"
     }
   ]
 }
