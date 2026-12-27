@@ -1,12 +1,12 @@
 {
-  "v": 202612271300,
-  "updated": "2026-12-27 13:00:03",
+  "v": 202612271900,
+  "updated": "2026-12-27 19:00:03",
   "sources": [
     {
       "n": "fish_music",
       "v": "1.10.5",
       "a": "大鱼吃小鱼",
-      "s": 46.35,
+      "s": 46.09,
       "caps": {
         "kw": 3,
         "kg": 4,
@@ -18,32 +18,32 @@
       "md5": "3e646738127a200e6523a120c83a9511"
     },
     {
-      "n": "HYWmusic_公益版",
-      "v": "v1.3.2",
-      "a": "Ryn",
-      "s": 39.03,
+      "n": "宇宙音源",
+      "v": "1.0.3",
+      "a": "Toskysun",
+      "s": 41.3,
       "caps": {
         "kw": 4,
-        "kg": 3,
+        "kg": 4,
         "tx": 4,
         "wy": 4
       },
-      "f": "members/hywmusic-gongyi.js",
-      "md5": "bd4ff9891cd4424d31e71744060d6c5e"
+      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
+      "md5": "f410cf441a271227eef1c97f1e203a4d"
     },
     {
-      "n": "万象音乐源（自填密钥）",
-      "v": "1.5.0",
-      "a": "万象整合",
-      "s": 37.28,
+      "n": "杰翔聚合音源",
+      "v": "2.3.0",
+      "a": "https://qm.qq.com/cgi-bin/qm/qr?k=dEBGYbmu1lIRp7bAgHFim0W1uDsYl9v5&jump_from=webapi&authKey=fmTG96MhfqDQ5KARA/OvnuWAigCAloClvYhtSiEQd0jQneXmGons54BwlAh1+bUi",
+      "s": 30.99,
       "caps": {
-        "kw": 4,
+        "kw": 1,
         "kg": 3,
-        "wy": 4,
-        "mg": 3
+        "tx": 4,
+        "wy": 3
       },
-      "f": "members/lx-music-source-a98d06.js",
-      "md5": "a98d063aea532cc614bbacee6d6b8a2d"
+      "f": "members/jiexiangjuhesource.js",
+      "md5": "210781c06a445e5f4719dc1391bc46ae"
     }
   ]
 }
