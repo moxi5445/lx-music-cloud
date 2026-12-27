@@ -1,27 +1,12 @@
 {
-  "v": 202612270700,
-  "updated": "2026-12-27 07:00:04",
+  "v": 202612271300,
+  "updated": "2026-12-27 13:00:03",
   "sources": [
-    {
-      "n": "宇宙音源",
-      "v": "1.0.3",
-      "a": "Toskysun",
-      "s": 50.54,
-      "caps": {
-        "kw": 4,
-        "kg": 4,
-        "tx": 4,
-        "wy": 4,
-        "mg": 4
-      },
-      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
-      "md5": "f410cf441a271227eef1c97f1e203a4d"
-    },
     {
       "n": "fish_music",
       "v": "1.10.5",
       "a": "大鱼吃小鱼",
-      "s": 46.24,
+      "s": 46.35,
       "caps": {
         "kw": 3,
         "kg": 4,
@@ -31,6 +16,20 @@
       },
       "f": "members/fish-music.js",
       "md5": "3e646738127a200e6523a120c83a9511"
+    },
+    {
+      "n": "HYWmusic_公益版",
+      "v": "v1.3.2",
+      "a": "Ryn",
+      "s": 39.03,
+      "caps": {
+        "kw": 4,
+        "kg": 3,
+        "tx": 4,
+        "wy": 4
+      },
+      "f": "members/hywmusic-gongyi.js",
+      "md5": "bd4ff9891cd4424d31e71744060d6c5e"
     },
     {
       "n": "万象音乐源（自填密钥）",
