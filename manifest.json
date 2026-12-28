@@ -1,16 +1,31 @@
 {
-  "v": 202612282300,
-  "updated": "2026-12-28 23:00:03",
+  "v": 202612290700,
+  "updated": "2026-12-29 07:00:04",
   "sources": [
+    {
+      "n": "宇宙音源",
+      "v": "1.0.3",
+      "a": "Toskysun",
+      "s": 50.11,
+      "caps": {
+        "kw": 4,
+        "kg": 4,
+        "tx": 4,
+        "wy": 4,
+        "mg": 4
+      },
+      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
+      "md5": "f410cf441a271227eef1c97f1e203a4d"
+    },
     {
       "n": "fish_music",
       "v": "1.10.7",
       "a": "大鱼吃小鱼",
-      "s": 46.24,
+      "s": 48.58,
       "caps": {
         "kw": 4,
         "kg": 4,
-        "tx": 3,
+        "tx": 4,
         "wy": 3,
         "mg": 4
       },
@@ -18,31 +33,18 @@
       "md5": "526b7671c9441be64e625d75ce8ab863"
     },
     {
-      "n": "星海音乐源",
-      "v": "v3.2.14",
-      "a": "万去了了",
-      "s": 29.66,
+      "n": "回避聚合V0.0.1",
+      "v": "",
+      "a": "",
+      "s": 32.55,
       "caps": {
         "kw": 4,
-        "kg": 4,
-        "wy": 4
+        "kg": 3,
+        "tx": 3,
+        "wy": 3
       },
-      "f": "members/xinghai.js",
-      "md5": "9ebb740256271e5d545e74f151bbe3e3"
-    },
-    {
-      "n": "回避聚合 (HuiBi Aggregate)",
-      "v": "0.0.1",
-      "a": "回避",
-      "s": 29.27,
-      "caps": {
-        "kw": 4,
-        "kg": 4,
-        "tx": 1,
-        "wy": 2
-      },
-      "f": "members/juhe-huibi-aggregate.js",
-      "md5": "2b5c9247c48c420c80d3fffaceb0b1c9"
+      "f": "members/juhev0-0-1.js",
+      "md5": "059857c579536efd6bad491fef7eb60f"
     }
   ]
 }

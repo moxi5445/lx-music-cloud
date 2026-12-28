@@ -1,18 +1,18 @@
 /*!
  * @name 落雪云更新音源(实测)
  * @description 启动自动拉取服务器最新实测音源配置，桌面端云端换源即时生效，移动端内置兜底+更新提醒
- * @version 2026.12.28
+ * @version 2026.12.29
  * @author ql-lx-source
  * @homepage https://github.com/moxi5445/lx-music-cloud
  *
  * 固定导入地址（永久有效）：https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/lx-cloud.js
  * 运行时配置通道（按序回退）：raw.githubusercontent / cdn.jsdelivr / fastly.jsdelivr / gh-proxy / ghproxy
  *
- * 由 ql-lx-source 1.3.2 于 2026-12-28 23:00:03 自动生成
+ * 由 ql-lx-source 1.3.2 于 2026-12-29 07:00:04 自动生成
  * 成员仅收录当轮五平台真实取链成功者（平台:实测最高音质）：
- *   1. fish_music（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:flac/网易云:flac/咪咕:flac24bit，46.2分）
- *   2. 星海音乐源（实测 酷我:flac24bit/酷狗:flac24bit/网易云:flac24bit，29.7分）
- *   3. 回避聚合 (HuiBi Aggregate)（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:128k/网易云:320k，29.3分）
+ *   1. 宇宙音源（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:flac24bit/网易云:flac24bit/咪咕:flac24bit，50.1分）
+ *   2. fish_music（实测 酷我:flac24bit/酷狗:flac24bit/QQ音乐:flac24bit/网易云:flac/咪咕:flac24bit，48.6分）
+ *   3. 回避聚合V0.0.1（实测 酷我:flac24bit/酷狗:flac/QQ音乐:flac/网易云:flac，32.6分）
  */
 'use strict';
 (function () {
@@ -25,7 +25,7 @@
   var Q_ALIAS = { hires: 'flac24bit', master: 'flac24bit', zida: 'flac', atmos: 'flac', dolby: 'flac' };
   var PNAME = { kw: '酷我音乐', kg: '酷狗音乐', tx: 'QQ音乐', wy: '网易云音乐', mg: '咪咕音乐' };
   var URL_RE = new RegExp('^https?://', 'i');
-  var MEMBERS = [{"n":"fish_music","v":"1.10.7","a":"大鱼吃小鱼","s":46.24,"caps":{"kw":4,"kg":4,"tx":3,"wy":3,"mg":4}},{"n":"星海音乐源","v":"v3.2.14","a":"万去了了","s":29.66,"caps":{"kw":4,"kg":4,"wy":4}},{"n":"回避聚合 (HuiBi Aggregate)","v":"0.0.1","a":"回避","s":29.27,"caps":{"kw":4,"kg":4,"tx":1,"wy":2}}];
+  var MEMBERS = [{"n":"宇宙音源","v":"1.0.3","a":"Toskysun","s":50.11,"caps":{"kw":4,"kg":4,"tx":4,"wy":4,"mg":4}},{"n":"fish_music","v":"1.10.7","a":"大鱼吃小鱼","s":48.58,"caps":{"kw":4,"kg":4,"tx":4,"wy":3,"mg":4}},{"n":"回避聚合V0.0.1","v":"","a":"","s":32.55,"caps":{"kw":4,"kg":3,"tx":3,"wy":3}}];
   var REAL_GLOBAL = globalThis;
   var states = [];
 
@@ -96,6 +96,406 @@
     var sb = makeSandbox(lx);
     try {
       (function (lx, window, self, global, globalThis, console) {
+/*!
+ * @name 宇宙音源
+ * @author Toskysun
+ * @description 超级无敌究极至尊拼好源！交流群：1064805856。
+ * @version 1.0.3
+ */
+;(function () {
+  'use strict'
+  const { EVENT_NAMES, on, send, request, utils } = globalThis.lx
+  const enc = encodeURIComponent
+  const names = { tx: 'QQ音乐', wy: '网易云音乐', kw: '酷我音乐', kg: '酷狗音乐', mg: '咪咕音乐', qs: '汽水音乐' }
+  const qqLevels = { '128k': 6, '320k': 8, flac: 10, flac24bit: 10, hires: 14, atmos: 13, atmos_plus: 16, master: 14 }
+  const rates = { '128k': 128, '320k': 320, flac: 740 }
+  const cache = new Map()
+  const pending = new Map()
+  const cooldown = new Map()
+
+  function get(url, headers = {}) {
+    const timeout = url.startsWith(xhBase) ? 8500 : /vkeys\.cn|haitangw\./.test(url) ? 6000 : 4000
+    return new Promise((resolve, reject) => {
+      let cancel
+      const timer = setTimeout(() => {
+        reject(Error('请求超时'))
+        if (typeof cancel === 'function') cancel()
+      }, timeout)
+      try {
+        cancel = request(url, { method: 'GET', headers, timeout }, (err, response, body) => {
+          clearTimeout(timer)
+          if (err || response?.statusCode >= 400) {
+            if (url.startsWith(xhBase) && [401, 403].includes(response?.statusCode)) cache.delete('xh-session')
+            return reject(Error('接口不可用'))
+          }
+          let data = response?.body ?? body
+          if (typeof data === 'string') {
+            try { data = JSON.parse(data) } catch {}
+          }
+          resolve(data)
+        })
+      } catch (err) {
+        clearTimeout(timer)
+        reject(err)
+      }
+    })
+  }
+
+  function audioResult(root, url) {
+    const data = root?.data
+    const parts = [data?.data, data, root, data?.extra, root?.extra].filter(Boolean)
+    url = url || parts.find(x => typeof x.url === 'string')?.url
+    const param = name => {
+      const match = typeof url === 'string' && url.match(new RegExp('[?&]' + name + '=([^&#]+)', 'i'))
+      if (!match) return ''
+      try { return decodeURIComponent(match[1]) } catch { return '' }
+    }
+    const ekey = parts.map(x => x.ekey || x.eKey).find(x => typeof x === 'string' && x.trim()) || param('ekey')
+    const format = parts.find(x => typeof x.format === 'string' && x.format)?.format || param('format')
+    const protectedStream = parts.some(x => [1, '1', true, 'true'].includes(x.encrypted))
+    return { url, ekey, format, protectedStream }
+  }
+
+  function validate(value, q) {
+    const { url, ekey, format, protectedStream } = typeof value === 'string' ? audioResult(null, value) : value
+    if (typeof url !== 'string' || url.length > 2048 || !/^https?:\/\/[^\s/?#]+\/[^\s]+$/i.test(url)) throw Error('无播放地址')
+    const ext = url.split(/[?#]/)[0].match(/\.([\w]+)$/)?.[1]?.toLowerCase() || ''
+    const declared = String(format || '').toLowerCase().replace(/^\./, '')
+    const encrypted = [ext, declared].find(f => /^(mflac0?|mgg[01]?|mmp[34]|qmc(flac|ogg|[023]))$/.test(f))
+    if (/^(jpg|jpeg|png|webp|gif|html?|json|lrc)$/.test(ext)) throw Error('非音频')
+    if (!q.endsWith('k') && [ext, declared].some(f => /^(mp3|aac|m4a|ogg|mgg[01]?|mmp[34]|qmcogg|wma|opus|mp4)$/.test(f))) throw Error('音质不符')
+    const key = typeof ekey === 'string' ? ekey.trim() : ''
+    if ((encrypted || protectedStream) && key.length < 32) throw Error('加密音频缺少有效 ekey')
+    if (key.length >= 32) return { url, ekey: key, format: encrypted || declared || ext, quality: q }
+    return url
+  }
+
+  function cached(key, load) {
+    const hit = cache.get(key)
+    if (hit && hit.until > Date.now()) return hit.url
+    if (!pending.has(key)) {
+      const result = load().then(url => {
+        if (cache.size >= 160) cache.delete(cache.keys().next().value)
+        cache.set(key, { url, until: Date.now() + 120000 })
+        return url
+      }).finally(() => pending.delete(key))
+      pending.set(key, result)
+    }
+    return pending.get(key)
+  }
+
+  function qq(id, q, level = qqLevels[q]) {
+    return cached(JSON.stringify(['vkeys', id, level]), async () => {
+      const item = await qqUrl(id, q, level)
+      validate(item, q)
+      return item
+    })
+  }
+
+  async function qqUrl(id, q, level) {
+    const result = await get('https://api.vkeys.cn/music/tencent/song/link?mid=' + id + '&quality=' + level)
+    const data = result.data
+    if (data?.songMID && enc(data.songMID) !== id) throw Error('歌曲不符')
+    const kbps = parseInt(data?.kbps, 10)
+    if (kbps && kbps < (q === '128k' ? 110 : q === '320k' ? 270 : 330)) throw Error('码率偏低')
+    return audioResult(result, data?.url || data?.link)
+  }
+
+  function normalize(value) {
+    return String(value || '').replace(/&amp;/g, '&').replace(/\s+/g, '').toLowerCase()
+  }
+
+  function matches(m, name, singer, seconds) {
+    const duration = /^\d+:\d+$/.test(m.interval) ? m.interval.split(':').reduce((a,b) => a * 60 + Number(b), 0) : 0
+    return normalize(name) === normalize(m.name) && normalize(singer) === normalize(m.singer) &&
+      (!duration || !seconds || Math.abs(duration - seconds) <= 5)
+  }
+
+  async function matchNetease(m) {
+    const query = '?type=1&limit=20&s=' + enc(m.name + ' ' + m.singer)
+    for (const path of ['get', 'get/web']) {
+      try {
+        const data = await get('https://music.163.com/api/search/' + path + query)
+        const hit = data.result.songs.find(x => matches(m, x.name, x.artists.map(a => a.name).join('、'), x.duration / 1000))
+        if (hit?.id) return enc(hit.id)
+      } catch {}
+    }
+    throw Error('网易云无匹配版本')
+  }
+
+  async function miguInfo(m) {
+    const id = m.copyrightId
+    if (!id || (m.name && m.singer)) return m
+    const data = await get('https://c.musicapp.migu.cn/MIGUM2.0/v1.0/content/resourceinfo.do?resourceType=2&copyrightId=' + enc(id))
+    const song = data.resource?.find(x => String(x.copyrightId) === String(id))
+    if (!song?.songName || !song.singer) throw Error('咪咕歌曲信息不完整')
+    if ((m.name && normalize(m.name) !== normalize(song.songName)) ||
+        (m.singer && normalize(m.singer) !== normalize(song.singer))) throw Error('咪咕歌曲信息不符')
+    return { ...m, name: song.songName, singer: song.singer }
+  }
+
+  async function matchKugou(m, q) {
+    const data = await get('https://songsearch.kugou.com/song_search_v2?page=1&pagesize=20&keyword=' + enc(m.name + ' ' + m.singer))
+    const hit = data.data.lists.find(x => matches(m, x.SongName, x.SingerName, x.Duration))
+    const field = { '128k': 'FileHash', '320k': 'HQFileHash', flac: 'SQFileHash' }[q]
+    if (!hit?.[field] || (m.hash && normalize(m.hash) !== normalize(hit.FileHash))) throw Error('酷狗无匹配版本')
+    return kugou({ _types: { [q]: { hash: hit[field] } } }, q)
+  }
+
+  async function matchQQ(m) {
+    if (!m.name || !m.singer) throw Error('缺少匹配信息')
+    const data = await get('https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&p=1&n=10&w=' + enc(m.name + ' ' + m.singer))
+    const hit = data.data.song.list.find(x => matches(m, x.songname, x.singer.map(a => a.name).join('、'), x.interval))
+    if (!hit?.songmid) throw Error('未找到同一版本')
+    return enc(hit.songmid)
+  }
+
+  async function luna(id, q, endpoint) {
+    const data = await get('https://beta-luna.douyin.com/luna/h5/' + endpoint + '?track_id=' + id + '&device_platform=web')
+    const player = (data.seo_track || data).track_player
+    const raw = player.video_model || player.videoModel
+    const model = typeof raw === 'string' ? JSON.parse(raw) : raw
+    const quality = q === '320k' ? 'highest' : 'higher'
+    const item = model.video_list.find(x => x.video_meta?.quality === quality)
+    return item?.main_url || item?.backup_url
+  }
+
+  async function kugou(m, q) {
+    const hash = m._types?.[q]?.hash || (q === '128k' ? m.hash : null)
+    if (!hash) throw Error('缺少对应音质哈希')
+    const key = utils.crypto.md5(hash + 'kgcloudv2')
+    const data = await get('https://trackercdn.kugou.com/i/v2/?cdnBackup=1&behavior=download&pid=1&cmd=21&appid=1001&hash=' + enc(hash) + '&key=' + enc(key))
+    const urls = data.mp3Url || data.url || data.data?.url
+    return audioResult(data, Array.isArray(urls) ? urls[0] : urls)
+  }
+
+  const xhBase = 'https://yy.kxwa.top/lx/api/'
+  const xhHeaders = { 'User-Agent': 'lx-music', 'X-Client': 'LX-Music-Mobile' }
+  const device = 'lx-online-' + Math.random().toString(36).slice(2, 12)
+
+  async function xinghai(source, m, q) {
+    const songmid = m.songmid || m.id || m.hash
+    const params = source === 'kg'
+      ? { source, quality: q, songmid, albumId: m.albumId || '', mainHash: m.hash || '' }
+      : { source, name: m.name || '', singer: m.singer || '', songmid, interval: m.interval || '', albumName: m.albumName || '', quality: q }
+    const hash = m._types?.[q]?.hash
+    if (source === 'kg' && hash) params.hash = hash
+    const query = Object.keys(params).map(k => k + '=' + enc(params[k])).join('&')
+    const token = await cached('xh-session', async () => {
+      const ticket = await get(xhBase + 'token.php?device_id=' + device, xhHeaders)
+      if (!ticket?.data?.token) throw Error('会话不可用')
+      return ticket.data.token
+    })
+    return cached('xh:' + query, async () => {
+      const result = await get(xhBase + '?' + query, { ...xhHeaders, 'X-Token': token })
+      if (result.code === 401 || result.code === 403) cache.delete('xh-session')
+      if (result.code !== 200 || (result.quality && result.quality !== q) || (source === 'kw' && q === 'hires' && result.quality !== q)) throw Error('未取得指定音质')
+      const item = audioResult(result)
+      if (source === 'kw' && !item.ekey && item.url?.startsWith(xhBase + 'kwplay.php?') &&
+          (result.encrypted || item.format === 'mflac')) {
+        const header = await get(item.url, { Range: 'bytes=0-3' })
+        const magic = typeof header === 'string' ? header.slice(0, 4)
+          : String.fromCharCode(...new Uint8Array(header).slice(0, 4))
+        if (magic !== 'fLaC') throw Error('无法确认代理音频格式')
+        item.format = 'flac'
+        item.protectedStream = false
+      }
+      validate(item, q)
+      return item
+    })
+  }
+
+  async function originalTrack(id) {
+    const page = await get('https://beta-luna.douyin.com/luna/h5/seo_track?track_id=' + id + '&device_platform=web')
+    const vid = page.seo_track?.track?.vid
+    if (!vid) throw Error('没有汽水资源编号')
+    const ticket = await get('https://api-vehicle.volcengine.com/v1/video/url?video_id=' + enc(vid) + '&codec_type=6&format_type=0',
+      { 'User-Agent': 'okhttp/3.12.13', Accept: 'application/json' })
+    const data = ticket.data
+    const model = typeof data.video_model === 'string' ? JSON.parse(data.video_model) : data.video_model
+    const tracks = Object.values(model.video_list || {})
+    const urls = Object.values(data.video_list || {})
+    const index = tracks.findIndex(x => x.quality === 'original' && x.vtype === 'wav' && (!x.encryption_method || x.encryption_method === 'none'))
+    if (index < 0 || tracks.length !== urls.length) throw Error('没有原始 WAV')
+    return urls[index]?.main_url || urls[index]?.backup_url
+  }
+
+  async function miguNative(m, q) {
+    const song = m.songmid || m.songId
+    const tone = { '128k': 'PQ', '320k': 'HQ', flac: 'SQ' }[q]
+    const result = await get('https://app.c.nf.migu.cn/MIGUM2.0/strategy/listen-url/v2.4?netType=01&resourceType=2&songId=' + enc(song) + '&toneFlag=' + tone,
+      { 'User-Agent': 'okhttp/3.12.12', channel: '014000D' })
+    if (result.data?.audioFormatType !== tone) throw Error('咪咕未返回指定档位')
+    return audioResult(result)
+  }
+
+  const netease = {
+    official: async (id, q) => {
+      const result = await get('https://music.163.com/api/song/enhance/player/url?ids=%5B' + id + '%5D&br=' + rates[q] * 1000)
+      const row = result.data[0]
+      if (row.freeTrialInfo || row.br < rates[q] * 1000) throw Error('试听或降档')
+      return audioResult(result, row.url)
+    },
+    bai: async (id, q) => audioResult(await get('http://106.55.0.102/baimusic/musicurl.php?source=wy&musicId=' + id + '&quality=' + q)),
+    gd: async (id, q) => audioResult(await get('https://music-api.gdstudio.xyz/api.php?types=url&source=netease&id=' + id + '&br=' + rates[q])),
+    haitang: async id => audioResult(await get('https://musicapi.haitangw.net/music/wy_song_kw.php?id=' + id + '&level=lossless')),
+    bugpk: async id => audioResult(await get('https://api.bugpk.com/api/163_music?ids=' + id + '&level=standard&type=json')),
+    meting: (id, q) => 'https://api.qijieya.cn/meting/?server=netease&type=url&id=' + id + '&br=' + rates[q],
+    outer: id => 'https://music.163.com/song/media/outer/url?id=' + id + '.mp3'
+  }
+
+  const byQuality = {
+    '128k': ['official', 'gd', 'bai', 'bugpk', 'outer', 'meting'],
+    '320k': ['bai', 'official', 'gd', 'meting'],
+    flac: ['gd', 'bai', 'haitang']
+  }
+
+  function routes(source, m, q) {
+    const list = []
+    const add = (name, run) => list.push({ name, run })
+    const raw = m.songmid || m.trackId || m.songId || m.id
+    const id = enc(source === 'kw' ? String(raw || '').replace(/^MUSIC_/, '') : raw || '')
+    if (source === 'mg' && (m.songmid || m.songId)) add('miguNative', () => miguNative(m, q))
+    if (id && source === 'wy' && !rates[q]) {
+      const level = q === 'master' ? 'master' : 'atmos'
+      add('baiHD', () => netease.bai(id, level))
+      add('xinghai', () => xinghai(source, m, level))
+      return list
+    }
+    if (source === 'kg' && !rates[q]) {
+      const level = q === 'hires' || q === 'flac24bit' ? 'master' : q
+      if (m.hash) add('xinghai', () => xinghai(source, m, level))
+      return list
+    }
+    if (id && source === 'qs' && q === 'master') {
+      add('original', () => originalTrack(id))
+      return list
+    }
+    if (id && source === 'wy') {
+      for (const name of byQuality[q] || []) add(name, () => netease[name](id, q))
+    }
+    if (id && source === 'kw' && !rates[q]) {
+      add('xinghaiKw', () => xinghai('kw', { ...m, songmid: decodeURIComponent(id) }, q === 'flac24bit' ? 'hires' : q))
+      return list
+    }
+    if (id && source === 'kw') {
+      const br = { '128k': '128kmp3', '320k': '320kmp3', flac: '2000kflac' }[q]
+      const mobile = async url => {
+        const result = await get(url)
+        const data = result.data
+        if (data.rid && enc(String(data.rid).replace(/^MUSIC_/, '')) !== id) throw Error('歌曲不符')
+        if (!(Number(data.bitrate) >= (q === '128k' ? 120 : q === '320k' ? 280 : 400))) throw Error('码率偏低')
+        return audioResult(result)
+      }
+      add('jiakong', () => mobile('https://mobi.kuwo.cn/mobi.s?f=web&rid=' + id + '&br=' + br + '&source=jiakong&type=convert_url_with_sign&surl=1'))
+      add('kuwoMobile', () => mobile('https://nmobi.kuwo.cn/mobi.s?f=web&user=0&source=kwplayerhd_ar_6.6.6.6_tianbao_T1A_qirui.apk&type=convert_url_with_sign&rid=' + id + '&br=' + br))
+      add('kuwo', () => mobile('http://mobi.kuwo.cn/mobi.s?f=web&user=0&source=__8_tianbao_T1A_qirui.apk&type=convert_url_with_sign&rid=' + id + '&br=' + br))
+      if (q === 'flac') {
+        const lossless = async host => {
+          const result = await get('https://' + host + '/music/kw.php?type=json&id=' + id + '&level=lossless')
+          const data = result.data || result
+          if (data.rid && enc(String(data.rid).replace(/^MUSIC_/, '')) !== id) throw Error('歌曲不符')
+          const item = audioResult(result)
+          if (!item.ekey && !/\.flac(?:[?#]|$)/i.test(item.url) && item.format !== 'flac') throw Error('未确认无损格式')
+          return item
+        }
+        add('haitangFlac', () => lossless('musicapi.haitangw.net'))
+        add('haitangMirrorFlac', () => lossless('music.haitangw.cc'))
+        add('xinghaiKw', () => xinghai('kw', { ...m, songmid: decodeURIComponent(id) }, q))
+      }
+      if (q === '128k') {
+        add('haitangMirror', async () => (await get('https://music.haitangw.cc/music/kw.php?type=json&id=' + id)).data.url)
+        add('nmobiBackup', () => mobile('http://nmobi.kuwo.cn/mobi.s?f=web&user=0&source=kwplayerhd_ar_6.6.6.6_tianbao_T1A_qirui.apk&type=convert_url_with_sign&rid=' + id + '&br=' + br))
+        add('kuwoAnti', async () => (await get('http://antiserver.kuwo.cn/anti.s?type=convert_url3&rid=MUSIC_' + id + '&format=mp3')).url)
+        if (m.name && m.singer) add('oiKuwo', async () => {
+          const query = enc(m.name + ' ' + m.singer)
+          const { data } = await get('https://oiapi.net/api/Kuwo?msg=' + query + '&n=1&br=7')
+          if (enc(String(data.rid).replace(/^MUSIC_/, '')) !== id || !matches(m, data.song, data.singer, Number(data.time))) throw Error('版本不符')
+          if (Number(data.bitrate) < 120) throw Error('码率偏低')
+          return data.url
+        })
+        add('haitangKw', async () => (await get('https://musicapi.haitangw.net/music/kw.php?type=json&id=' + id + '&level=standard')).data.url)
+      }
+    }
+    if (source === 'kg' && (m._types?.[q]?.hash || (q === '128k' && m.hash))) add('kugou', () => kugou(m, q))
+    if (source === 'qs' && id) {
+      for (const endpoint of ['track_v2', 'seo_track']) add(endpoint, () => luna(id, q, endpoint))
+      if (q === '128k') add('share', async () => {
+        const html = await get('https://music.douyin.com/qishui/share/track?track_id=' + id)
+        const raw = html.match(/_ROUTER_DATA\s*=\s*(\{[\s\S]*?\});/)
+        return JSON.parse(raw[1]).loaderData.track_page.audioWithLyricsOption.url
+      })
+    }
+    if (source === 'tx' && id) {
+      add('qq', () => qq(id, q))
+      if (q === '320k') add('qqOgg', () => qq(id, q, 9))
+    }
+    if (source !== 'tx' && source !== 'qs' && m.name && m.singer) {
+      let matched
+      const match = () => matched || (matched = matchQQ(m))
+      add('sameSong', async () => qq(await match(), q))
+      if (q === '320k') add('sameSongOgg', async () => qq(await match(), q, 9))
+    }
+    if (m.name && m.singer && rates[q] && source !== 'qs') {
+      if (source !== 'wy') {
+        let match
+        const wyId = () => match || (match = matchNetease(m))
+        for (const name of byQuality[q].slice(0, 2)) add('wy-' + name, async () => netease[name](await wyId(), q))
+      }
+      if (!m._types?.[q]?.hash && (source !== 'kg' || q !== '128k')) add('kgMatch', () => matchKugou(m, q))
+    }
+    return list
+  }
+
+  async function resolve(source, m, q) {
+    const key = source + ':' + q + ':'
+    const song = source === 'mg' ? await miguInfo(m) : m
+    const chain = routes(source, song, q)
+    const active = item => (cooldown.get(key + item.name) || 0) > Date.now()
+    chain.sort((a,b) => Number(active(a)) - Number(active(b)))
+    const deadline = Date.now() + 14000
+    for (const item of chain) {
+      if (Date.now() > deadline) break
+      try {
+        const url = validate(await item.run(), q)
+        cooldown.delete(key + item.name)
+        return url
+      } catch {
+        cooldown.set(key + item.name, Date.now() + 30000)
+      }
+    }
+    throw Error(names[source] + ' ' + q + ' 无可用链接')
+  }
+
+  const sources = {}
+  for (const source of Object.keys(names)) {
+    const qualitys = source === 'qs' ? ['128k', '320k', 'master']
+      : source === 'tx' ? Object.keys(qqLevels)
+      : source === 'kw' ? [...Object.keys(rates), 'flac24bit', 'hires']
+      : ['wy', 'kg'].includes(source) ? [...Object.keys(rates), 'flac24bit', 'hires', 'atmos', 'master']
+      : Object.keys(rates)
+    sources[source] = { name: names[source], type: 'music', actions: ['musicUrl'], qualitys }
+  }
+  on(EVENT_NAMES.request, async ({ source, action, info }) => {
+    const q = info?.type || '320k'
+    if (action !== 'musicUrl' || !sources[source]?.qualitys?.includes(q)) throw Error('不支持的请求')
+    const m = info.musicInfo || {}
+    const key = JSON.stringify([source,q,m.songmid,m.songId,m.id,m.hash,m.trackId,m.copyrightId,m.albumId,m.name,m.singer,m.interval,m._types?.[q]?.hash])
+    return cached(key, () => resolve(source, m, q))
+  })
+  send(EVENT_NAMES.inited, { status: true, sources })
+})()
+
+      }).call(sb, lx, sb, sb, sb, sb, sb.console);
+    } catch (e) { st.handler = null; }
+  })();
+  (function () {
+    var st = { m: MEMBERS[1], handler: null, sources: null };
+    states.push(st);
+    var lx = makeFacade(st);
+    var sb = makeSandbox(lx);
+    try {
+      (function (lx, window, self, global, globalThis, console) {
 /*
  * @name fish_music
  * @description 交流群组:https://t.me/yus_share
@@ -108,1039 +508,17 @@
     } catch (e) { st.handler = null; }
   })();
   (function () {
-    var st = { m: MEMBERS[1], handler: null, sources: null };
-    states.push(st);
-    var lx = makeFacade(st);
-    var sb = makeSandbox(lx);
-    try {
-      (function (lx, window, self, global, globalThis, console) {
-/*!
- * @name 星海音乐源
- * @description GDAPI | 聚合 | ChKSz API | 全平台支持24FLAC，网易、酷狗、QQ最高支持母带
- * @version v3.2.14
- * @Update  1，优化kw；2，中秋国庆节快乐；3，过渡版本
- * @author 万去了了
- * @homepage 
- https://zrcdy.dpdns.org
- https://yy.zddyr.top/
- https://yy.zddyr.top/web
- * @lastUpdate 2026-09-26
- * @md5
- */
-
-const { EVENT_NAMES, request, on, send, env } = globalThis.lx;
-
-// ==================== 用户配置区域 ====================
-// https://github.com/cdyUuu/kuwo-music-relay
-// 酷我代理解密配置（用于解密酷我加密无损格式，如 mflac/mgg）
-// 填入你自行部署的代理解密地址，留空则不启用代理解密
-const KW_DECRYPT_PROXY = {
-    url: '',                 // 在此填入代理解密地址（如 https://your-domain.com/decrypt.php），留空则不启用
-    allowEncryptedLossless: false, // 设为 true 启用代理解密
-    urlParamName: 'url',
-    ekeyParamName: 'ekey',
-};
-
-// ChKSz API 配置（网易SVIP接口 + QQ音乐接口，需要 apikey）
-// 启用且 apikey 不为空时，对应平台优先使用 chksz 接口
-const CHKSZ_CONFIG = {
-    apikey: '',              // 在此填入 chksz 的 apikey，留空则不启用 chksz 接口
-    enableNetease: true,     // 启用 chksz 网易云 SVIP 接口（支持到母带）
-    enableQQ: true,          // 启用 chksz QQ 音乐接口（支持到 master）
-};
-
-// 酷我本地直连配置
-const KW_LOCAL_CONFIG = {
-    enabled: true,           // 酷我是否使用本地直连（false 则走自建后端）
-    strictHighEnd: true,     // 高端音质严格校验（bitrate/格式），不满足则继续尝试
-    fallbackToBackend: true, // 本地全部失败后是否回退自建后端
-};
-// ====================================================
-
-const URL_CONFIG = {
-    domains: {
-        primary: 'yy.zddyr.top',
-        fallback: 'zrcdy.dpdns.org',
-        gdStudio: 'music-api.gdstudio.xyz',
-        chkszNew: 'api.chksz.com'
-    },
-    paths: {
-        backend: '/lx/api/',
-        version: '/lx/versionh2.php',
-        update: '/lx/vers.php',
-        ip: '/ip.php',
-        gdApi: '/api.php',
-        chkszNetease: '/api/163_music',
-        chkszQQ: '/api/qq_music'
-    },
-    gdParams: 'use_xbridge3=true&loader_name=forest&need_sec_link=1&sec_link_scene=im&theme=light'
-};
-
-const buildUrl = (domainKey, pathKey, extraQuery = '') => {
-    const domain = URL_CONFIG.domains[domainKey];
-    const path = URL_CONFIG.paths[pathKey];
-    if (!domain || !path) throw new Error(`URL配置错误: ${domainKey} / ${pathKey}`);
-    let url = `https://${domain}${path}`;
-    if (extraQuery) {
-        if (extraQuery.startsWith('&') && !path.includes('?')) {
-            url += '?' + extraQuery.substring(1);
-        } else {
-            url += extraQuery;
-        }
-    }
-    return url;
-};
-
-const SCRIPT_VERSION = 'v3.2.14';
-const SCRIPT_NAME = 'XingHaiMusicSource';
-const SOURCE_MAP = { tx: 'qq', mg: 'migu', kw: 'kw', kg: 'kg' };
-const PLATFORM_NAMES = { wy: '网易云音乐', tx: 'QQ音乐', kw: '酷我音乐', kg: '酷狗音乐', mg: '咪咕音乐' };
-const MUSIC_QUALITIES = {
-    wy: ['128k','320k','flac','hires','atmos','master'],
-    tx: ['128k','192k','320k','flac','hires','atmos','atmos_plus','master'],
-    kw: ['128k','320k','flac','hires','atmos','master'],
-    kg: ['128k','320k','flac','hires','atmos','master'],
-    mg: ['128k','320k','flac']
-};
-
-// ChKSz 网易云 level 映射
-const CHKSZ_NETEASE_LEVEL_MAP = {
-    '128k': 'standard',
-    '320k': 'exhigh',
-    'flac': 'lossless',
-    'hires': 'hires',
-    'atmos': 'jymaster',
-    'master': 'jymaster'
-};
-
-// ChKSz QQ 音质 size 映射
-const CHKSZ_QQ_SIZE_MAP = {
-    '128k': '128k', '192k': '320k', '320k': '320k',
-    'flac': 'flac', 'hires': 'hires',
-    'atmos': 'master', 'atmos_plus': 'master', 'master': 'master'
-};
-
-// GD API 音质映射
-const GD_BR_MAP = { '128k':'128', '320k':'320', 'flac':'740', 'hires':'999' };
-const GD_SUPPORTED_QUALITIES = new Set(['128k','320k','flac','hires']);
-
-const TOKEN_TTL = 5 * 60 * 1000;
-
-let userIp = null;
-let userToken = '';
-let tokenTimestamp = 0;
-let clientHeader = '';
-let deviceId = '';
-let availablePlatforms = [];
-let backendAggBlocked = false;
-const extraCache = new Map();
-
-// ==================== 酷我本地直连配置 ====================
-const KW_UA_MOBI = 'okhttp/3.10.0';
-const KW_UA_WEB = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
-const KW_TIMEOUT = 15000;
-
-// 酷我音质配置（移植自 kw_vip.py）
-const KW_QUALITIES = {
-    '128k':  { br: '128kmp3',    format: 'mp3',   desc: '标准 128k',      min_kbps: 96,   max_kbps: 192,  target_kbps: 128 },
-    '192k':  { br: '192kmp3',    format: 'mp3',   desc: '中品 192k',      min_kbps: 161,  max_kbps: 255,  target_kbps: 192 },
-    '320k':  { br: '320kmp3',    format: 'mp3',   desc: '高品 320k',      min_kbps: 256,  max_kbps: 360,  target_kbps: 320 },
-    'flac':  { br: '2000kflac',  format: 'flac',  desc: '无损 FLAC',      min_kbps: 800,  max_kbps: 3000, target_kbps: 2000 },
-    'hires': { br: '4000kflac',  format: 'flac',  desc: 'Hi-Res 母带',    min_kbps: 3000, max_kbps: 20000,target_kbps: 4000 },
-    'hifi':  { br: '6000kflac',  format: 'mflac', desc: '超高音质(加密)', min_kbps: 4000, max_kbps: 20000,target_kbps: 6000 },
-    'master':{ br: '4000kflac',  format: 'flac',  desc: '母带(Hi-Res)',   min_kbps: 3000, max_kbps: 20000,target_kbps: 4000 },
-    'atmos': { br: '20501kzpga', format: 'mflac', desc: '臻品全景声(加密)',min_kbps: 3000,max_kbps: 23000,target_kbps: 20501 },
-    'zpga':  { br: '20501kzpga', format: 'mflac', desc: '臻品全景声(加密)',min_kbps: 3000,max_kbps: 23000,target_kbps: 20501 },
-    'sur':   { br: '20501kzpga', format: 'mflac', desc: '臻品全景音(加密)',min_kbps: 3000,max_kbps: 23000,target_kbps: 20501 },
-    'atmos_plus': { br: '24900kszpga', format: 'mflac', desc: '臻品全景声Atmos+(加密)', min_kbps: 22000, max_kbps: 26000, target_kbps: 24900 },
-    'zp':    { br: '20900kzply', format: 'mflac', desc: '臻品母带(加密mgg)', min_kbps: 3000, max_kbps: 25000, target_kbps: 20900 },
-    'jymaster': { br: '28000kzlmaster', format: 'mgg', desc: '臻品母带极致(加密mgg)', min_kbps: 24000, max_kbps: 32000, target_kbps: 28000 },
-};
-
-// 音质别名
-const KW_QUALITIES_ALIAS = {
-    'atmos+': 'atmos_plus', 'atmosplus': 'atmos_plus', 'atmos2': 'atmos_plus',
-    'sur+': 'atmos_plus',
-    'zp+': 'jymaster', 'zpplus': 'jymaster', 'zp2': 'jymaster',
-};
-
-// 插件音质 → 酷我本地音质 key 的映射
-// 插件暴露的 kw 音质: 128k, 320k, flac, hires, atmos, master
-const KW_PLUGIN_TO_LOCAL = {
-    '128k': '128k',
-    '320k': '320k',
-    'flac': 'flac',
-    'hires': 'hires',
-    'atmos': 'atmos',
-    'master': 'master',
-};
-
-// BR 降级链
-const KW_BR_CHAIN = {
-    '128k':  ['128kmp3'],
-    '192k':  ['192kmp3', '128kmp3'],
-    '320k':  ['320kmp3', '192kmp3', '128kmp3'],
-    'flac':  ['2000kflac', '320kmp3', '192kmp3'],
-    'hires': ['4000kflac', '2000kflac', '320kmp3'],
-    'hifi':  ['6000kflac', '4000kflac', '2000kflac', '320kmp3'],
-    'atmos': ['20501kzpga', '2000kflac', '320kmp3'],
-    'master':['4000kflac', '2000kflac', '320kmp3'],
-    'zpga':  ['20501kzpga', '2000kflac', '320kmp3'],
-    'sur':   ['20501kzpga', '2000kflac', '320kmp3'],
-    'atmos_plus': ['24900kszpga', '20501kzpga', '2000kflac', '320kmp3'],
-    'zp':    ['20900kzply', '2000kflac', '320kmp3'],
-    'jymaster': ['28000kzlmaster', '20900kzply', '2000kflac', '320kmp3'],
-};
-
-const KW_LOSSLESS_PLUS = new Set(['flac','hires','hifi','atmos','master','zp','zpga','sur','atmos_plus','jymaster']);
-const KW_LOSSLESS_FMTS = new Set(['flac','mgg','mflac']);
-const KW_ENCRYPTED_FMTS = new Set(['mgg','mflac']);
-const KW_HIGH_END = new Set(['hires','hifi','master','atmos','zp','zpga','sur','atmos_plus','jymaster']);
-
-// 渠道配置（三阶段）
-const KW_CHANNELS_PREMIUM = [
-    { name: 'car_conv2', url: 'http://anymatch.kuwo.cn/mobi.s', type: 'convert_url2', source: 'kwplayercar_ar_6.0.0.9_B_jiakong_vh.apk' },
-    { name: 'mobi_conv2', url: 'http://mobi.kuwo.cn/mobi.s', type: 'convert_url2', source: 'kwplayer_ar_8.5.5.0_apk_keluze.apk' },
-];
-const KW_CHANNELS_STABLE = [
-    { name: 'mobi_with_sign', url: 'https://mobi.kuwo.cn/mobi.s', type: 'convert_url_with_sign', source: 'kwplayer_ar_8.5.5.0_apk_keluze.apk' },
-    { name: 'car_sign_6005', url: 'http://nmobi.kuwo.cn/mobi.s', type: 'convert_url_with_sign', source: 'kwplayercar_ar_6.0.0.5_B_jiakong_vh.apk' },
-    { name: 'car_sign_6100', url: 'http://nmobi.kuwo.cn/mobi.s', type: 'convert_url_with_sign', source: 'kwplayercar_ar_6.1.0.0_B_jiakong_vh.apk' },
-];
-const KW_CHANNELS_FALLBACK = [
-    { name: 'sign_mobi_http', url: 'http://mobi.kuwo.cn/mobi.s', type: 'convert_url_with_sign', source: 'kwplayer_ar_8.5.5.0_apk_keluze.apk' },
-];
-
-// 酷我直链缓存
-const kwUrlCache = new Map();
-const KW_CACHE_TTL = 30 * 60 * 1000;
-
-// -------------------- 工具函数 --------------------
-function isBuffer(obj) {
-    return obj && typeof obj === 'object' &&
-        ((typeof Buffer !== 'undefined' && Buffer.isBuffer(obj)) ||
-        (typeof obj.constructor === 'function' && obj.constructor.name === 'Buffer'));
-}
-
-function safeParseBody(body) {
-    if (typeof body === 'string') {
-        const trimmed = body.trim();
-        if (/^[{["]/.test(trimmed)) { try { return JSON.parse(trimmed); } catch (e) {} }
-        return body;
-    }
-    if (typeof body === 'object' && body !== null) {
-        try { if (typeof body.toString === 'function' && body.toString() !== '[object Object]') body = body.toString('utf-8'); } catch (e) {}
-        if (typeof body === 'object' && !isBuffer(body)) return body;
-    }
-    try {
-        if (isBuffer(body)) {
-            if (globalThis.lx?.utils?.buffer?.bufToString) body = globalThis.lx.utils.buffer.bufToString(body, 'utf-8');
-            else if (typeof Buffer !== 'undefined') body = Buffer.from(body).toString('utf-8');
-            else body = String(body);
-        }
-    } catch (e) {}
-    if (typeof body === 'string') {
-        const trimmed = body.trim();
-        if (/^[{["]/.test(trimmed)) { try { return JSON.parse(trimmed); } catch (e) {} }
-    }
-    return body;
-}
-
-function safeBase64Encode(str) {
-    try {
-        if (globalThis.lx?.utils?.buffer?.from) {
-            const buf = globalThis.lx.utils.buffer.from(str, 'utf-8');
-            return globalThis.lx.utils.buffer.bufToString(buf, 'base64');
-        }
-        if (typeof Buffer !== 'undefined') return Buffer.from(str, 'utf-8').toString('base64');
-        return btoa(unescape(encodeURIComponent(str)));
-    } catch (e) {
-        return str;
-    }
-}
-
-function simpleGetQueryParam(url, key) {
-    if (typeof url !== 'string' || !url) return null;
-    const qIdx = url.indexOf('?');
-    if (qIdx < 0) return null;
-    let query = url.substring(qIdx + 1);
-    const hashIdx = query.indexOf('#');
-    if (hashIdx >= 0) query = query.substring(0, hashIdx);
-    const pairs = query.split('&');
-    for (const p of pairs) {
-        const eq = p.indexOf('=');
-        if (eq < 0) continue;
-        if (p.substring(0, eq) === key) {
-            try { return decodeURIComponent(p.substring(eq + 1)); } catch (e) { return p.substring(eq + 1); }
-        }
-    }
-    return null;
-}
-
-function generateDeviceId() {
-    return 'lx-online-' + Math.random().toString(36).substring(2, 8) + Date.now().toString(36).slice(-4);
-}
-
-function buildClientHeader() {
-    let deviceType = 'unknown';
-    try {
-        const p = (env?.platform || '').toLowerCase();
-        if (p.includes('android')) deviceType = 'Android';
-        else if (p.includes('ios')) deviceType = 'iOS';
-        else if (p.includes('win')) deviceType = 'Windows';
-        else if (p.includes('mac')) deviceType = 'macOS';
-        else if (p.includes('linux')) deviceType = 'Linux';
-    } catch (e) {}
-    return `${SCRIPT_NAME}/${SCRIPT_VERSION} (${deviceType})`;
-}
-
-function generateToken(ip) {
-    if (!deviceId) deviceId = generateDeviceId();
-    const payload = {
-        device_id: deviceId,
-        ip: ip || '0.0.0.0',
-        timestamp: Math.floor(Date.now() / 1000),
-        random: Math.random().toString(36).substring(2, 12)
-    };
-    tokenTimestamp = Date.now();
-    return safeBase64Encode(JSON.stringify(payload));
-}
-
-function ensureTokenFresh() {
-    if (!userToken || (Date.now() - tokenTimestamp) > TOKEN_TTL) {
-        userToken = generateToken(userIp);
-    }
-}
-
-const httpFetch = (url, options = {}) => new Promise((resolve, reject) => {
-    if (!options.noAuth) ensureTokenFresh();
-    const headers = { ...(options.headers || {}) };
-    if (!options.noAuth) {
-        if (userToken) headers['X-Token'] = userToken;
-        if (clientHeader) headers['X-Client'] = clientHeader;
-    }
-    if (!headers['User-Agent']) headers['User-Agent'] = 'lx-music';
-    request(url, { ...options, headers }, (err, resp) => {
-        if (err) return reject(err);
-        resolve({ body: safeParseBody(resp.body), statusCode: resp.statusCode, headers: resp.headers || {} });
-    });
-});
-
-function mapQuality(target, avail) {
-    const pm = { '臻品母带': 'jymaster', '臻品音质2.0': 'sky', '臻品音质AI': 'jyeffect', '臻品音质': 'jyeffect', 'Hires 无损24-Bit': 'hires', 'Hi-Res': 'hires', 'FLAC': 'flac', '320k': '320k', '192k': '192k', '128k': '128k' };
-    if (avail.includes(target)) return target;
-    const m = pm[target]; if (m && avail.includes(m)) return m;
-    const order = ['jymaster', 'sky', 'jyeffect', 'hires', 'flac24bit', 'master', 'flac', '320k', '192k', '128k'];
-    for (const q of order) if (avail.includes(q)) return q;
-    return avail[0] || '128k';
-}
-
-// -------------------- 酷我加密链接处理 --------------------
-function processKwEncryptedUrl(data, source) {
-    if (source !== 'kw' || !KW_DECRYPT_PROXY.allowEncryptedLossless) {
-        return data?.url || '';
-    }
-    let ekey = null;
-    if (data?.ekey) {
-        ekey = typeof data.ekey === 'string' ? data.ekey.trim() : String(data.ekey).trim();
-    }
-    if (!ekey && data?.url && typeof data.url === 'string') {
-        ekey = simpleGetQueryParam(data.url, 'ekey');
-    }
-    if (!ekey || !KW_DECRYPT_PROXY.url) {
-        return data?.url || '';
-    }
-    const rawUrl = typeof data.url === 'string' ? data.url : String(data.url);
-    try {
-        return `${KW_DECRYPT_PROXY.url}?${KW_DECRYPT_PROXY.urlParamName}=${encodeURIComponent(rawUrl)}&${KW_DECRYPT_PROXY.ekeyParamName}=${encodeURIComponent(ekey)}`;
-    } catch (e) {
-        return rawUrl;
-    }
-}
-
-// ==================== 酷我本地直连工具函数 ====================
-function kwResolveQuality(q) {
-    if (!q) return q;
-    q = String(q).trim().toLowerCase();
-    if (KW_QUALITIES_ALIAS[q]) return KW_QUALITIES_ALIAS[q];
-    if (KW_QUALITIES[q]) return q;
-    const raw = q.replace(/\+/g, 'plus').replace(/[-_]/g, '');
-    for (const k of Object.keys(KW_QUALITIES_ALIAS)) {
-        const kk = k.replace(/\+/g, 'plus').replace(/[-_]/g, '');
-        if (kk === raw) return KW_QUALITIES_ALIAS[k];
-    }
-    return q;
-}
-
-function kwNormalizeFmt(fmt) {
-    fmt = String(fmt || '').toLowerCase().trim();
-    fmt = fmt.replace(/^\d+k/, '');
-    return fmt;
-}
-
-function kwExtractEkeyFromUrl(url) {
-    const result = {};
-    if (!url) return result;
-    try {
-        const qIdx = url.indexOf('?');
-        if (qIdx < 0) return result;
-        const query = url.substring(qIdx + 1).split('#')[0];
-        const pairs = query.split('&');
-        for (const p of pairs) {
-            const eq = p.indexOf('=');
-            if (eq < 0) continue;
-            const k = p.substring(0, eq);
-            const v = decodeURIComponent(p.substring(eq + 1));
-            if (['ekey','album_id','encrypt','sign','key'].includes(k) && v.length > 3) {
-                result[k] = v;
-            }
-        }
-    } catch (e) {}
-    return result;
-}
-
-function kwExtractEkeyDeep(data, depth = 0, maxDepth = 5) {
-    const found = {};
-    if (depth > maxDepth || data == null) return found;
-    const EKEY_KEYS = ['ekey','album_id','albumid','secret','seckey','decrypt_key','decryptkey','mkey','music_key','k','key'];
-    if (typeof data === 'object' && !Array.isArray(data)) {
-        for (const [k, v] of Object.entries(data)) {
-            const lk = String(k).toLowerCase();
-            if (EKEY_KEYS.includes(lk) && typeof v === 'string' && v.length >= 8) {
-                found[lk] = v;
-            }
-            if (typeof v === 'string' && v.length >= 16 && v.length <= 512 && ['data','info','extra','msg','message','result'].includes(lk)) {
-                try {
-                    const sub = JSON.parse(v);
-                    Object.assign(found, kwExtractEkeyDeep(sub, depth + 1, maxDepth));
-                } catch (e) {}
-            }
-            if (typeof v === 'object' && v !== null) {
-                Object.assign(found, kwExtractEkeyDeep(v, depth + 1, maxDepth));
-            }
-        }
-    } else if (Array.isArray(data)) {
-        for (const item of data) {
-            Object.assign(found, kwExtractEkeyDeep(item, depth + 1, maxDepth));
-        }
-    }
-    return found;
-}
-
-function kwParseBrEntry(brStr, defaultFmt) {
-    brStr = String(brStr);
-    const kIdx = brStr.toLowerCase().lastIndexOf('k');
-    if (kIdx < 0) return { br: brStr, format: defaultFmt };
-    let fmt = brStr.substring(kIdx + 1);
-    if (!fmt) return { br: brStr, format: defaultFmt };
-    const fmtL = fmt.toLowerCase();
-    if (['zply','mgg'].includes(fmtL)) fmt = 'mgg';
-    else if (['zpga','szpga','mflac','zlmaster'].includes(fmtL)) fmt = 'mflac';
-    else if (fmtL === 'flac') fmt = 'flac';
-    else if (fmtL === 'mp3') fmt = 'mp3';
-    return { br: brStr, format: fmt };
-}
-
-// 酷我专用 HTTP 请求（直连官方域名，noAuth）
-const kwHttpFetch = (url, options = {}) => new Promise((resolve, reject) => {
-    const headers = { 'User-Agent': KW_UA_MOBI, ...(options.headers || {}) };
-    request(url, { ...options, headers, timeout: options.timeout || KW_TIMEOUT }, (err, resp) => {
-        if (err) return reject(err);
-        resolve({ body: safeParseBody(resp.body), statusCode: resp.statusCode, headers: resp.headers || {}, rawBody: resp.body });
-    });
-});
-
-// 尝试单个酷我渠道
-async function kwTryChannel(ch, rid, qCfg) {
-    let info = null;
-    let rawResp = null;
-
-    if (ch.type === 'convert_url_with_sign') {
-        const params = new URLSearchParams();
-        params.set('user', '0');
-        params.set('source', ch.source);
-        params.set('type', ch.type);
-        params.set('br', qCfg.br);
-        params.set('format', qCfg.format);
-        params.set('sig', '0');
-        params.set('rid', rid);
-        params.set('network', 'WIFI');
-        params.set('f', 'web');
-        const url = `${ch.url}?${params.toString()}`;
-        const resp = await kwHttpFetch(url);
-        const d = resp.body;
-        if (d && d.code === 200 && d.data && d.data.url) {
-            info = {
-                br: d.data.bitrate,
-                format: d.data.format,
-                url: d.data.url,
-                ekey: d.data.ekey || '',
-            };
-            rawResp = d;
-        }
-    } else if (ch.type === 'convert_url2') {
-        const params = new URLSearchParams();
-        params.set('user', '0');
-        params.set('source', ch.source);
-        params.set('type', ch.type);
-        params.set('br', qCfg.br);
-        params.set('format', qCfg.format);
-        params.set('rid', rid);
-        params.set('network', 'WIFI');
-        params.set('f', 'web');
-        params.set('mode', 'download');
-        const url = `${ch.url}?${params.toString()}`;
-        const resp = await kwHttpFetch(url);
-        const text = typeof resp.body === 'string' ? resp.body : String(resp.body || '');
-        const d = {};
-        for (const line of text.split(/\r?\n/)) {
-            const eq = line.indexOf('=');
-            if (eq > 0) d[line.substring(0, eq).trim()] = line.substring(eq + 1).trim();
-        }
-        if (d.url && !d.url.startsWith('None')) {
-            info = {
-                br: d.bitrate,
-                format: d.format,
-                url: d.url,
-                ekey: d.ekey || '',
-            };
-            rawResp = d;
-        }
-    }
-
-    if (!info) return null;
-
-    // 深度 ekey 提取
-    let ekeyFinal = info.ekey || '';
-    if (!ekeyFinal) {
-        const urlEk = kwExtractEkeyFromUrl(info.url);
-        if (urlEk.ekey) ekeyFinal = urlEk.ekey;
-    }
-    if (!ekeyFinal && rawResp) {
-        const extraEk = kwExtractEkeyDeep(rawResp);
-        if (extraEk.ekey) ekeyFinal = extraEk.ekey;
-        else if (extraEk.album_id) ekeyFinal = extraEk.album_id;
-    }
-    info.ekey = ekeyFinal;
-    return info;
-}
-
-// 酷我 HEAD 预检 Content-Length
-async function kwGetContentLength(url) {
-    try {
-        const resp = await kwHttpFetch(url, { method: 'HEAD', timeout: 8000 });
-        const cl = resp.headers['Content-Length'] || resp.headers['content-length'];
-        if (cl) return parseInt(cl, 10);
-    } catch (e) {}
-    return null;
-}
-
-// 酷我歌词 + 封面获取
-async function kwGetExtra(rid) {
-    const result = {
-        lrc: '',
-        lrc_line: [],
-        album: '',
-        album_id: '',
-        artist: '',
-        song_name: '',
-        album_pic: '',
-        artist_pic: '',
-    };
-    if (!rid) return result;
-
-    const ridS = String(rid);
-    const h5Url = `http://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=${ridS}&httpsStatus=1`;
-
-    try {
-        const resp = await kwHttpFetch(h5Url, { headers: { 'User-Agent': KW_UA_WEB }, timeout: 8000 });
-        const d = resp.body;
-        const data = d && d.data ? d.data : {};
-        const songinfo = data.songinfo || {};
-        const lrclist = data.lrclist || [];
-
-        if (songinfo) {
-            result.album = String(songinfo.album || '');
-            result.album_id = String(songinfo.albumId || '');
-            result.artist = String(songinfo.artist || '');
-            result.song_name = String(songinfo.songName || '');
-        }
-
-        if (Array.isArray(lrclist) && lrclist.length) {
-            result.lrc_line = lrclist;
-            const lines = [];
-            for (const row of lrclist) {
-                if (typeof row !== 'object') continue;
-                const tm = parseFloat(row.time || '0') || 0;
-                const mm = Math.floor(tm / 60);
-                const ss = tm - mm * 60;
-                const lyric = row.lineLyric || row.lyric || '';
-                lines.push(`[${String(mm).padStart(2,'0')}:${ss.toFixed(2).padStart(5,'0')}]${lyric}`);
-            }
-            result.lrc = lines.join('\n');
-        }
-
-        // 专辑图
-        const picRaw = String(songinfo.pic || '').trim();
-        if (picRaw) {
-            let u = picRaw;
-            if (u.startsWith('//')) u = 'https:' + u;
-            if (!u.startsWith('http')) u = 'https://img1.kwcdn.kuwo.cn' + (u.startsWith('/') ? '' : '/') + u;
-            result.album_pic = u;
-        }
-
-        // 歌手图
-        const artistId = String(songinfo.artistId || '0');
-        if (artistId && artistId !== '0') {
-            const a = artistId.length >= 2 ? artistId[artistId.length - 2] : '0';
-            const b = artistId.length >= 1 ? artistId[artistId.length - 1] : '0';
-            result.artist_pic = `https://img1.kwcdn.kuwo.cn/star/starheads/500/${a}/${b}/${artistId}.jpg`;
-        } else if (picRaw) {
-            result.artist_pic = result.album_pic;
-        }
-    } catch (e) {}
-
-    return result;
-}
-
-// 酷我主获取函数（多渠道 + 阶段调度 + 严格校验）
-async function kwGetUrlLocal(rid, quality, durationSec) {
-    const localQ = KW_PLUGIN_TO_LOCAL[quality] || kwResolveQuality(quality);
-    if (!KW_QUALITIES[localQ]) throw new Error(`酷我不支持音质: ${quality}`);
-
-    const cacheKey = `${rid}:${localQ}`;
-    const cached = kwUrlCache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < KW_CACHE_TTL) {
-        return cached.value;
-    }
-
-    const cfg = KW_QUALITIES[localQ];
-    const isHighEnd = KW_HIGH_END.has(localQ);
-    const wantLossless = KW_LOSSLESS_PLUS.has(localQ);
-    const strictHighEnd = KW_LOCAL_CONFIG.strictHighEnd;
-
-    let bestResult = null;
-    let bestEkeyResult = null;
-    let extraLoaded = null;
-
-    const loadExtraOnce = async () => {
-        if (extraLoaded === null) {
-            try { extraLoaded = await kwGetExtra(rid); } catch (e) { extraLoaded = {}; }
-        }
-        return extraLoaded;
-    };
-
-    const finalize = async (resCh) => {
-        if (!resCh) return null;
-        const [res, chName] = resCh;
-        const extra = await loadExtraOnce();
-        if (extra) {
-            for (const [k, v] of Object.entries(extra)) {
-                if (res[k] === undefined) res[k] = v;
-            }
-        }
-        res.channel = chName;
-        kwUrlCache.set(cacheKey, { value: res, ts: Date.now() });
-        return res;
-    };
-
-    let chain = KW_BR_CHAIN[localQ];
-    if (!chain) {
-        if (['atmos_plus','sur'].includes(localQ)) chain = KW_BR_CHAIN.zpga || [];
-        else if (localQ === 'jymaster') chain = KW_BR_CHAIN.zp || [];
-        else if (localQ === 'hifi') chain = KW_BR_CHAIN.hires || [];
-        else chain = [cfg.br];
-    }
-
-    const stagePlan = (brIdx) => {
-        if (isHighEnd && brIdx === 0) {
-            return [
-                ['premium', KW_CHANNELS_PREMIUM, true],
-                ['stable', KW_CHANNELS_STABLE, false],
-                ['fallback', KW_CHANNELS_FALLBACK, false],
-            ];
-        }
-        return [
-            ['stable', KW_CHANNELS_STABLE, false],
-            ['fallback', KW_CHANNELS_FALLBACK, false],
-        ];
-    };
-
-    for (let idx = 0; idx < chain.length; idx++) {
-        const brEntry = chain[idx];
-        const { br: brStr, format: brFmt } = kwParseBrEntry(brEntry, cfg.format);
-        const qCfg = { ...cfg, br: brStr, format: brFmt };
-        const baseStrict = strictHighEnd && isHighEnd && idx === 0;
-
-        for (const [stageName, stageChannels, stageIsPremium] of stagePlan(idx)) {
-            const doStrict = baseStrict && stageIsPremium;
-
-            for (const ch of stageChannels) {
-                let info;
-                try {
-                    info = await kwTryChannel(ch, rid, qCfg);
-                } catch (e) { info = null; }
-                if (!info) continue;
-                if (String(info.br) === '6') continue;
-
-                const fmt = kwNormalizeFmt(info.format);
-                if (wantLossless && !KW_LOSSLESS_FMTS.has(fmt)) continue;
-
-                const result = {
-                    url: info.url,
-                    format: fmt,
-                    br: info.br,
-                    br_req: brStr,
-                    ekey: info.ekey || '',
-                    stage: stageName,
-                };
-
-                // 阶段A 严格高端校验
-                if (doStrict) {
-                    const wantFmt = kwNormalizeFmt(qCfg.format);
-                    if (KW_ENCRYPTED_FMTS.has(wantFmt) && !KW_ENCRYPTED_FMTS.has(fmt)) {
-                        if (!bestResult) bestResult = [result, ch.name];
-                        continue;
-                    }
-
-                    // bitrate 验证
-                    let brVal = null;
-                    try {
-                        const brRaw = info.br;
-                        if (typeof brRaw === 'string' && brRaw.toLowerCase().endsWith('k')) {
-                            brVal = parseFloat(brRaw.slice(0, -1));
-                        } else if (brRaw != null) {
-                            brVal = parseFloat(String(brRaw).replace(/[kK]/g, ''));
-                        }
-                    } catch (e) {}
-                    if (brVal != null && brVal < (qCfg.min_kbps || 0)) {
-                        if (!bestResult) bestResult = [result, ch.name];
-                        continue;
-                    }
-
-                    // HEAD 预检
-                    if (durationSec && durationSec > 0) {
-                        const cl = await kwGetContentLength(info.url);
-                        if (cl) {
-                            result.content_length = cl;
-                            const estKbps = (cl * 8) / 1000 / durationSec;
-                            result.estimated_kbps_by_head = Math.round(estKbps * 10) / 10;
-                            if (estKbps < (qCfg.min_kbps || 0)) {
-                                if (!bestResult) bestResult = [result, ch.name];
-                                continue;
-                            }
-                        }
-                    }
-                }
-
-                // 优先带 ekey 的结果
-                if (result.ekey) {
-                    if (!bestEkeyResult) {
-                        bestEkeyResult = [result, ch.name];
-                        if (stageIsPremium && KW_ENCRYPTED_FMTS.has(fmt)) {
-                            return finalize([result, ch.name]);
-                        }
-                    }
-                }
-                if (!bestResult) bestResult = [result, ch.name];
-            }
-        }
-
-        if (bestEkeyResult) return finalize(bestEkeyResult);
-        if (bestResult) return finalize(bestResult);
-    }
-
-    if (bestResult) return finalize(bestResult);
-    return null;
-}
-
-// -------------------- 网络接口 --------------------
-async function fetchIp() {
-    try {
-        const r = await httpFetch(buildUrl('primary', 'ip'), { timeout: 3000 });
-        if (r.body?.ip) {
-            userIp = r.body.ip;
-            userToken = generateToken(userIp);
-        }
-    } catch (e) {}
-}
-
-// ChKSz 网易云 SVIP 接口
-async function getWyChkszUrl(id, quality) {
-    const level = CHKSZ_NETEASE_LEVEL_MAP[quality];
-    if (!level) throw new Error('chksz不支持该品质');
-    const url = `https://${URL_CONFIG.domains.chkszNew}${URL_CONFIG.paths.chkszNetease}?id=${id}&level=${level}&apikey=${encodeURIComponent(CHKSZ_CONFIG.apikey)}`;
-    const resp = await httpFetch(url, { headers: { 'User-Agent': 'LX-Music-Mobile' }, timeout: 8000, noAuth: true });
-    if (resp.statusCode !== 200 || resp.body.code !== 200 || !resp.body.data?.url) {
-        throw new Error(`chksz网易失败(${resp.statusCode}): ${resp.body?.msg || '未返回url'}`);
-    }
-    return { url: resp.body.data.url, lyric: null, cover: resp.body.data.picUrl || null };
-}
-
-// ChKSz QQ 音乐接口
-async function getTxChkszUrl(musicInfo, quality) {
-    const size = CHKSZ_QQ_SIZE_MAP[quality];
-    if (!size) throw new Error('chksz不支持该品质');
-    const mid = musicInfo.songmid || musicInfo.id;
-    if (!mid) throw new Error('缺少QQ mid');
-    const url = `https://${URL_CONFIG.domains.chkszNew}${URL_CONFIG.paths.chkszQQ}?mid=${mid}&size=${size}&type=json&apikey=${encodeURIComponent(CHKSZ_CONFIG.apikey)}`;
-    const resp = await httpFetch(url, { headers: { 'User-Agent': 'LX-Music-Mobile' }, timeout: 8000, noAuth: true });
-    if (resp.statusCode !== 200 || resp.body.code !== 200 || !resp.body.url) {
-        throw new Error(`chksz QQ失败(${resp.statusCode}): ${resp.body?.msg || '未返回url'}`);
-    }
-    return { url: resp.body.url, lyric: resp.body.lrc || null, cover: resp.body.cover || null };
-}
-
-// 网易 GD 接口
-async function getWyGDUrl(id, q) {
-    const br = GD_BR_MAP[q] || '320';
-    const url = buildUrl('gdStudio', 'gdApi', `&${URL_CONFIG.gdParams}&types=url&source=netease&id=${id}&br=${br}`);
-    let resp = await httpFetch(url, { headers: { 'User-Agent': 'LX-Music-Mobile' }, timeout: 8000, noAuth: true });
-    if (q === 'hires' && (resp.statusCode !== 200 || !resp.body.url)) {
-        const fallbackUrl = buildUrl('gdStudio', 'gdApi', `&${URL_CONFIG.gdParams}&types=url&source=netease&id=${id}&br=740`);
-        resp = await httpFetch(fallbackUrl, { headers: { 'User-Agent': 'LX-Music-Mobile' }, timeout: 8000, noAuth: true });
-    }
-    if (resp.statusCode !== 200 || !resp.body.url) {
-        throw new Error(`GD接口状态${resp.statusCode}，未返回音频`);
-    }
-    return { url: resp.body.url, lyric: null, cover: null };
-}
-
-// 自建后端接口（通用）
-async function getUrlFromBackend(source, musicInfo, quality) {
-    const backendSource = SOURCE_MAP[source] || source;
-    const baseUrl = buildUrl('primary', 'backend');
-    const params = {};
-    if (backendSource === 'kg') {
-        const types = musicInfo._types || {};
-        params.source = 'kg';
-        params.quality = quality || '';
-        params.songmid = musicInfo.songmid || musicInfo.id || '';
-        params.albumId = musicInfo.albumId || '';
-        params.mainHash = musicInfo.hash || '';
-        if (types[quality]?.hash) params.hash = types[quality].hash;
-    } else {
-        params.source = backendSource;
-        params.name = musicInfo.name || '';
-        params.singer = musicInfo.singer || '';
-        params.songmid = musicInfo.songmid || musicInfo.id || '';
-        params.interval = musicInfo.interval || '';
-        params.albumName = musicInfo.albumName || musicInfo.album || '';
-        params.quality = quality || '';
-    }
-    const query = Object.keys(params).map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join('&');
-    const url = `${baseUrl}?${query}`;
-    const resp = await httpFetch(url, { method: 'GET', timeout: 8000 });
-
-    if (resp.statusCode === 403) {
-        backendAggBlocked = true;
-        throw new Error('后端聚合接口返回403，已屏蔽');
-    }
-
-    if (resp.statusCode !== 200) throw new Error(`后端接口状态${resp.statusCode}`);
-    const data = resp.body;
-    if (data.code !== 200 || !data.url) throw new Error(data.msg || '后端无可用链接');
-    const finalUrl = processKwEncryptedUrl(data, backendSource);
-    return { url: finalUrl, lyric: data.lrc || null, cover: data.picture || null };
-}
-
-// -------------------- 核心：获取音乐URL --------------------
-async function fetchMusicUrl(source, musicInfo, quality) {
-    const id = musicInfo.hash ?? musicInfo.songmid ?? musicInfo.id;
-    if (!id) throw new Error('缺少 songId');
-    let actualQuality = mapQuality(quality, MUSIC_QUALITIES[source] || ['128k','320k','flac']);
-
-    if (source === 'kw' && !KW_DECRYPT_PROXY.allowEncryptedLossless) {
-        actualQuality = mapQuality(quality, ['128k','320k','flac']);
-    }
-
-    let result = { url: '', lyric: null, cover: null };
-    let lastError = '';
-    const chkszEnabled = !!(CHKSZ_CONFIG.apikey && CHKSZ_CONFIG.apikey.trim());
-
-    // --- 酷我音乐：本地直连优先，后端兜底 ---
-    if (source === 'kw') {
-        if (KW_LOCAL_CONFIG.enabled) {
-            try {
-                const durationSec = musicInfo.interval ? parseInt(musicInfo.interval, 10) : null;
-                const kwResult = await kwGetUrlLocal(id, actualQuality, durationSec);
-                if (kwResult && kwResult.url) {
-                    // 处理加密链接（代理解密）
-                    let finalUrl = kwResult.url;
-                    if (KW_DECRYPT_PROXY.allowEncryptedLossless && KW_ENCRYPTED_FMTS.has(kwResult.format)) {
-                        finalUrl = processKwEncryptedUrl({ url: kwResult.url, ekey: kwResult.ekey }, 'kw');
-                    }
-                    result = {
-                        url: finalUrl,
-                        lyric: kwResult.lrc || null,
-                        cover: kwResult.album_pic || null,
-                    };
-                }
-            } catch (e) {
-                lastError = `酷我本地直连失败: ${e.message}`;
-            }
-        }
-
-        // 本地失败/未启用 → 自建后端兜底
-        if (!result.url && KW_LOCAL_CONFIG.fallbackToBackend && !backendAggBlocked) {
-            try {
-                result = await getUrlFromBackend('kw', musicInfo, actualQuality);
-            } catch (e) {
-                lastError = `后端聚合失败: ${e.message}`;
-            }
-        }
-    }
-    // --- 网易云音乐 ---
-    else if (source === 'wy') {
-        if (chkszEnabled && CHKSZ_CONFIG.enableNetease) {
-            try {
-                result = await getWyChkszUrl(id, actualQuality);
-            } catch (e) {
-                lastError = `chksz网易失败: ${e.message}`;
-            }
-        }
-
-        if (!result.url && !backendAggBlocked) {
-            try {
-                result = await getUrlFromBackend('wy', musicInfo, actualQuality);
-            } catch (e) {
-                lastError = `后端聚合失败: ${e.message}`;
-            }
-        }
-
-        if (!result.url && GD_SUPPORTED_QUALITIES.has(actualQuality)) {
-            try {
-                result = await getWyGDUrl(id, actualQuality);
-            } catch (e) {
-                lastError = `GD接口失败: ${e.message}`;
-            }
-        }
-    }
-    // --- QQ 音乐 ---
-    else if (source === 'tx') {
-        if (chkszEnabled && CHKSZ_CONFIG.enableQQ) {
-            try {
-                result = await getTxChkszUrl(musicInfo, actualQuality);
-            } catch (e) { lastError = `chksz QQ失败: ${e.message}`; }
-        }
-
-        if (!result.url) {
-            try {
-                result = await getUrlFromBackend(source, musicInfo, actualQuality);
-            } catch (e) { lastError = `后端失败: ${e.message}`; }
-        }
-    }
-    // --- 其他平台：自建后端 ---
-    else {
-        try {
-            result = await getUrlFromBackend(source, musicInfo, actualQuality);
-        } catch (e) { lastError = `后端失败: ${e.message}`; }
-    }
-
-    extraCache.set(id, { lyric: result.lyric, cover: result.cover });
-
-    const trimmedUrl = typeof result.url === 'string' ? result.url.trim() : '';
-    if (typeof result.url !== 'string' || trimmedUrl.length < 1 || !trimmedUrl.match(/^https?:\/\//i)) {
-        throw new Error(lastError || '获取播放链接失败');
-    }
-
-    return trimmedUrl;
-}
-
-// -------------------- 更新检查 --------------------
-async function checkUpdate() {
-    const versionUrls = [
-        buildUrl('primary', 'version') + '?ver=' + encodeURIComponent(SCRIPT_VERSION),
-        buildUrl('fallback', 'version') + '?ver=' + encodeURIComponent(SCRIPT_VERSION)
-    ];
-    try {
-        const resp = await Promise.any(versionUrls.map(u => httpFetch(u, { timeout: 5000 })));
-        if (resp.statusCode === 200 && resp.body && resp.body.update_url) {
-            send(EVENT_NAMES.updateAlert, {
-                log: resp.body.changelog || resp.body.message || `发现新版本 ${resp.body.version || ''}`,
-                updateUrl: resp.body.update_url
-            });
-        }
-    } catch (e) {}
-}
-
-// -------------------- 事件处理 --------------------
-on(EVENT_NAMES.request, async ({ action, source, info }) => {
-    if (!source || !MUSIC_QUALITIES[source]) throw new Error(`不支持的音乐源: ${source}`);
-
-    if (action === 'musicUrl') {
-        if (!info?.musicInfo || !info.type) throw new Error('参数不完整');
-        return fetchMusicUrl(source, info.musicInfo, info.type);
-    }
-
-    const id = info?.musicInfo?.hash ?? info?.musicInfo?.songmid ?? info?.musicInfo?.id;
-    const cached = extraCache.get(id);
-    if (action === 'lyric') return cached?.lyric ? { lyric: cached.lyric, tlyric: '' } : null;
-    if (action === 'pic') return cached?.cover || null;
-    throw new Error(`不支持的操作: ${action}`);
-});
-
-// -------------------- 启动 --------------------
-(async () => {
-    deviceId = generateDeviceId();
-    clientHeader = buildClientHeader();
-    userToken = generateToken(null);
-    availablePlatforms = ['wy', 'tx', 'kg', 'kw', 'mg'];
-    const sources = {};
-    availablePlatforms.forEach(p => { sources[p] = { name: PLATFORM_NAMES[p], type: 'music', actions: ['musicUrl', 'lyric', 'pic'], qualitys: MUSIC_QUALITIES[p] }; });
-    send(EVENT_NAMES.inited, { openDevTools: false, status: true, sources });
-    fetchIp();
-    checkUpdate();
-})();
-      }).call(sb, lx, sb, sb, sb, sb, sb.console);
-    } catch (e) { st.handler = null; }
-  })();
-  (function () {
     var st = { m: MEMBERS[2], handler: null, sources: null };
     states.push(st);
     var lx = makeFacade(st);
     var sb = makeSandbox(lx);
     try {
       (function (lx, window, self, global, globalThis, console) {
-/*!
- * @name 回避聚合 (HuiBi Aggregate)
- * @version 0.0.1
- * @description 融合多源之精华，全平台母带/全景声，智能缓存+并发/顺序Fallback，支持酷我代理解密、ChKSz API。
- * @author 回避
- * @homepage https://github.com/your-repo/HuiBiAggregate
- * @license MIT
- * @update 2026-08-18
- * @changelog
- *   - 基于星澜 v3.2.0 与星海 v3.2.13 深度融合
- *   - 新增用户配置区域（酷我代理解密、ChKSz apikey）
- *   - 引入Token认证与客户端头（星海）
- *   - 保留全部后端池
- *   - 保留LRU缓存 + 并发/顺序Fallback
- *   - 保留_u()混淆编码
- *   - v0.0.1: 智能音质降级，超时5s，音质匹配校验，高音质后端优先
- *   - 移除自动更新检查
- *   - 酷狗速度优化：高音质8s超时，低音质3s超时
- *   - 强制最高音质优先，拒绝降级到低音质
- *
- * ==================== 借鉴源标注 ====================
- * 本音源综合以下开源音源之优点创作而成：
- * 1. 独家音源 v5        - 动态配置思想、指纹/版本校验、混淆编码
- * 2. 屿溪-终章          - 咪咕24bit/母带、酷狗/酷我官方接口、长青海棠
- * 3. K×H测试·暗香浮动夜  - 混淆编码、日志脱敏、音质降级链、API分组并发竞速、
- *                          QQ越权、ygking、残像、星海聚合、yunmge、念心、
- *                          HelloWorld签名、FishAPI签名、FFAPI、酷我代理解密、
- *                          Token认证、LRU缓存
- * 4. 玉宁熙-Pro          - 缓存系统、版本检查、音质分平台定义
- * 5. 星海音乐源 v2.2.8   - 动态源配置、服务器状态检查、音质映射
- * 6. 星澜聚合音源 v3.2.0 - QQ/WY/KW/KG/MG 全平台后端池、SHA256纯JS实现、
- *                          Promise.any并发、网易云EAPI加密
- * 7. 星海音乐源 v3.2.13  - ChKSz API 支持、酷我代理解密配置、GD API音质映射
- * ====================================================
- */
+
 
 const { EVENT_NAMES, request, on, send, utils, env, version, currentScriptInfo } = globalThis.lx;
 
-// ==================== 用户配置区域 ====================
+
 const USER_CONFIG = {
     kwDecrypt: {
         url: '',
@@ -1156,10 +534,10 @@ const USER_CONFIG = {
     debug: false,
 };
 
-// ==================== 解码函数 ====================
+
 const _u = (str) => str.split('').map(c => String.fromCharCode(c.charCodeAt(0) + 5)).join('');
 
-// ==================== 解析头部注解（支持 Cookie） ====================
+
 const currentScript = currentScriptInfo
     ? currentScriptInfo.rawScript
     : (typeof document !== 'undefined' ? document.currentScript?.textContent || '' : '');
@@ -1185,7 +563,7 @@ const WY_COOKIE = config.wy_cookie;
 const HAS_TX_COOKIE = !!TX_COOKIE;
 const HAS_WY_COOKIE = !!WY_COOKIE;
 
-// ==================== 音质列表（固定全音质） ====================
+
 const MUSIC_QUALITY = {
     tx: ['128k','192k','320k','flac','flac24bit','hires','atmos','atmos_plus','master'],
     wy: ['128k','192k','320k','flac','flac24bit','hires','atmos','master'],
@@ -1196,9 +574,9 @@ const MUSIC_QUALITY = {
 const MUSIC_SOURCE = Object.keys(MUSIC_QUALITY);
 const QUALITY_PRIORITY = ['master', 'atmos_plus', 'atmos', 'hires', 'flac24bit', 'flac', '320k', '192k', '128k'];
 
-// ==================== 工具函数 ====================
+
 const httpFetch = (url, options = {}) => new Promise((resolve, reject) => {
-    // 默认超时，高音质单独控制
+    
     const timeout = options.timeout || 5000;
     const finalOptions = { ...options, timeout };
     request(url, finalOptions, (err, resp) => {
@@ -1280,22 +658,22 @@ const simpleGetQueryParam = (url, key) => {
     return null;
 };
 
-// ==================== 音质匹配校验（严格） ====================
+
 const qualityMatch = (url, quality) => {
     if (!url) return false;
     const lower = url.toLowerCase();
-    // 高音质不得是 .mp3，必须包含 .flac 或 .mflac 或 .wav 等无损格式
+    
     if (quality === 'master' || quality === 'hires' || quality === 'flac24bit' || quality === 'atmos' || quality === 'atmos_plus') {
         return !lower.includes('.mp3') && (lower.includes('.flac') || lower.includes('.mflac') || lower.includes('.wav'));
     }
     if (quality === 'flac') {
         return lower.includes('.flac') && !lower.includes('.mp3');
     }
-    // 128k/192k/320k 允许 mp3 或其它，但一般 mp3
+    
     return true;
 };
 
-// ==================== SHA256 ====================
+
 var HEX_CHARS = '0123456789abcdef'.split('');
 function Sha256() {
     this.blocks = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
@@ -1390,7 +768,7 @@ Sha256.prototype.hex = function() {
 };
 const sha256 = (message) => new Sha256().update(message).hex();
 
-// ==================== Fish API 签名 ====================
+
 const FISH_DOMAIN = 'music.gdstudio.xyz';
 const FISH_VERSION = '20260510';
 const fishSign = async (secret) => {
@@ -1418,7 +796,7 @@ const fishPost = async (params, secret) => {
     return res.body;
 };
 
-// ==================== Hello World 常量 ====================
+
 const HELLO_WORLD_API_KEY = 'lxmusic';
 const HELLO_WORLD_SECRET_KEY = 'JaJ?a7Nwk_Fgj?2o:znAkst';
 const HELLO_WORLD_SCRIPT_MD5 = '1888f9865338afe6d5534b35171c61a4';
@@ -1427,7 +805,7 @@ const helloWorldSign = (requestPath) => sha256(requestPath + HELLO_WORLD_SCRIPT_
 const HYW_API_BASE = _u('cook5**,+.)24),3/)42');
 const HYW_CARD_KEY = 'MOLAN-BAIJI';
 
-// ==================== QQ 文件配置 ====================
+
 const TX_FILE_CONFIG = {
     '128k': { s: 'M500', e: '.mp3', br: '128k' },
     '320k': { s: 'M800', e: '.mp3', br: '320k' },
@@ -1439,7 +817,7 @@ const TX_FILE_CONFIG = {
     master: { s: 'AI00', e: '.flac', br: 'master' },
 };
 
-// ==================== 网易云音质映射 ====================
+
 const WY_LEVEL_MAP = {
     '128k': 'standard',
     '320k': 'exhigh',
@@ -1450,7 +828,7 @@ const WY_LEVEL_MAP = {
     master: 'jymaster',
 };
 
-// ==================== 酷我音质 Level 映射 ====================
+
 const KW_LEVEL_MAP = {
     '128k': '128k',
     '192k': '128k',
@@ -1470,7 +848,7 @@ const KW_STREAM_LEVEL_MAP = {
     master: 'master',
 };
 
-// ==================== 酷狗音质 Level 映射 ====================
+
 const KG_LEVEL_MAP = {
     '128k': 'standard',
     '192k': 'standard',
@@ -1483,7 +861,7 @@ const KG_LEVEL_MAP = {
     master: 'clear',
 };
 
-// ==================== QQ越权（3重策略） ====================
+
 const getQQExploit = async (songId, quality, musicInfo) => {
     const songmid = songId || musicInfo?.songmid || musicInfo?.id;
     if (!songmid) throw new Error('QQ越权: 缺少 songmid');
@@ -1561,7 +939,7 @@ const getQQExploit = async (songId, quality, musicInfo) => {
     throw new Error('QQ越权全部失败');
 };
 
-// -------- ygking QQ --------
+
 const getYgkingTx = async (songId, quality, musicInfo) => {
     const mid = musicInfo?.songmid || musicInfo?.strMediaMid || musicInfo?.mediaMid || songId;
     if (!mid) throw new Error('ygking: 缺少 mid');
@@ -1576,7 +954,7 @@ const getYgkingTx = async (songId, quality, musicInfo) => {
     throw new Error('ygking 失败');
 };
 
-// -------- 残像 WY --------
+
 const getCanxiang = async (songId, quality, musicInfo) => {
     const id = musicInfo?.songId || musicInfo?.id || songId;
     const name = musicInfo?.songName || musicInfo?.name || '';
@@ -1598,7 +976,7 @@ const getCanxiang = async (songId, quality, musicInfo) => {
     throw new Error('残像 失败');
 };
 
-// -------- 星海聚合 --------
+
 const getXinghai = async (platform, songId, quality, musicInfo) => {
     const sourceMap = { kw: 'kw', kg: 'kg', mg: 'migu' };
     const source = sourceMap[platform];
@@ -1619,7 +997,7 @@ const getXinghaiKw = (songId, quality, musicInfo) => getXinghai('kw', songId, qu
 const getXinghaiKg = (songId, quality, musicInfo) => getXinghai('kg', songId, quality, musicInfo);
 const getXinghaiMg = (songId, quality, musicInfo) => getXinghai('mg', songId, quality, musicInfo);
 
-// -------- yunmge 酷我 --------
+
 const getYunmgeKw = async (songId, quality, musicInfo) => {
     const id = musicInfo?.rid || musicInfo?.songmid || songId;
     if (!id) throw new Error('yunmge: 缺少 id');
@@ -1642,7 +1020,7 @@ const getYunmgeKw = async (songId, quality, musicInfo) => {
     throw new Error('yunmge 失败');
 };
 
-// -------- 念心酷狗 --------
+
 const getNianxinKg = async (songId, quality, musicInfo) => {
     const hash = musicInfo?.hash || musicInfo?.songmid || songId;
     if (!hash) throw new Error('念心: 缺少 hash');
@@ -1656,7 +1034,7 @@ const getNianxinKg = async (songId, quality, musicInfo) => {
     throw new Error('念心 失败');
 };
 
-// ==================== FFAPI ====================
+
 const extractFFURL = (d) => {
     if (!d || typeof d !== 'object') return '';
     if (typeof d.url === 'string' && d.url.startsWith('http')) return d.url;
@@ -1691,7 +1069,7 @@ const getFFAPI = async (songmid, quality, musicInfo) => {
     return extractFFURL(d);
 };
 
-// ==================== ChKSz 接口 ====================
+
 const CHKSZ_CONFIG = USER_CONFIG.chksz;
 const CHKSZ_NETEASE_LEVEL_MAP = {
     '128k': 'standard', '320k': 'exhigh', 'flac': 'lossless',
@@ -1721,7 +1099,7 @@ const getChkszTx = async (mid, quality) => {
     return resp.body.url;
 };
 
-// ==================== 酷我代理解密 ====================
+
 const KW_DECRYPT_PROXY = USER_CONFIG.kwDecrypt;
 const processKwEncryptedUrl = (data, source) => {
     if (source !== 'kw' || !KW_DECRYPT_PROXY.allowEncryptedLossless) return data?.url || '';
@@ -1733,7 +1111,7 @@ const processKwEncryptedUrl = (data, source) => {
     } catch (e) { return rawUrl; }
 };
 
-// ==================== Token 认证 ====================
+
 let userToken = '';
 let tokenTimestamp = 0;
 const TOKEN_TTL = 5 * 60 * 1000;
@@ -1777,7 +1155,7 @@ const ensureTokenFresh = () => {
     }
 };
 
-// ==================== 缓存系统 ====================
+
 const CACHE_TTL_MS = 21600000;
 const CACHE_MAX_SIZE = 300;
 const urlCache = new Map();
@@ -1799,9 +1177,9 @@ const setCachedUrl = (key, url) => {
 };
 const buildCacheKey = (source, songId, quality) => `${source}_${songId}_${quality}`;
 
-// ==================== 后端定义 ====================
 
-// -------- QQ 音乐后端 --------
+
+
 const TX_BACKENDS = [
     ...(CHKSZ_CONFIG.apikey && CHKSZ_CONFIG.enableQQ ? [{ name: 'ChKSz QQ', fetch: async (songId, quality, info) => getChkszTx(info?.songmid || songId, quality) }] : []),
     { name: 'ygking QQ', fetch: getYgkingTx },
@@ -2003,7 +1381,7 @@ const TX_BACKENDS = [
     { name: 'FFAPI', fetch: getFFAPI },
 ];
 
-// -------- 网易云音乐后端 --------
+
 const WY_BACKENDS = [
     ...(CHKSZ_CONFIG.apikey && CHKSZ_CONFIG.enableNetease ? [{ name: 'ChKSz 网易', fetch: async (songId, quality) => getChkszWy(songId, quality) }] : []),
     { name: '残像 WY', fetch: async (songId, quality) => {
@@ -2163,7 +1541,7 @@ const WY_BACKENDS = [
     { name: 'FFAPI', fetch: getFFAPI },
 ];
 
-// -------- 酷我音乐后端 --------
+
 const KW_BACKENDS = [
     { name: '酷我官方', fetch: async (songmid, quality, musicInfo) => {
         const brMap = { '128k': '128kmp3', '192k': '128kmp3', '320k': '320kmp3', flac: '2000kflac', flac24bit: '4000kflac' };
@@ -2301,9 +1679,9 @@ const KW_BACKENDS = [
     { name: 'FFAPI', fetch: getFFAPI },
 ];
 
-// -------- 酷狗音乐后端（高音质后端优先） --------
+
 const KG_BACKENDS = [
-    // 高音质后端（支持 master/hires/atmos）
+    
     { name: '星海主后端', fetch: async (songmid, quality, musicInfo) => {
         const hash = musicInfo?.hash || (musicInfo?._types?.[quality]?.hash) || songmid;
         const albumId = musicInfo?.albumId || '';
@@ -2350,7 +1728,7 @@ const KG_BACKENDS = [
         if (d && d.code === 200 && d.data && d.data.url) return d.data.url;
         throw new Error('ChKsZ: ' + (d?.msg || '无数据'));
     } },
-    // 中音质及兜底后端（降级用，超时短）
+    
     { name: '星海备后端', fetch: async (songmid, quality) => {
         const res = await httpFetch(_u('cookn5**um^_t)_k_in)jmb*gs*\\kd*\\kd)kck:njpm^`8fb!njibhd_8') + songmid + '&quality=' + quality, { method: 'GET', timeout: 3000 });
         const d = res.body;
@@ -2432,7 +1810,7 @@ const KG_BACKENDS = [
     { name: 'FFAPI', fetch: getFFAPI },
 ];
 
-// -------- 咪咕音乐后端 --------
+
 const MG_BACKENDS = [
     { name: '星海咪咕', fetch: getXinghaiMg },
     { name: 'Migu直接源', fetch: async (songmid, quality) => {
@@ -2499,7 +1877,7 @@ const MG_BACKENDS = [
     { name: 'FFAPI', fetch: getFFAPI },
 ];
 
-// ==================== 核心请求函数（智能降级 + 并发/顺序Fallback） ====================
+
 const handleGetMusicUrl = async (source, musicInfo, userQuality) => {
     const songId = musicInfo.hash ?? musicInfo.songmid ?? musicInfo.id;
     if (!songId) throw new Error('无法获取歌曲ID');
@@ -2533,10 +1911,10 @@ const handleGetMusicUrl = async (source, musicInfo, userQuality) => {
 
         console.log(`[回避聚合] 尝试音质: ${quality} (用户请求: ${userQuality})`);
 
-        // 对于高音质（master/hires/flac24bit/atmos），只尝试前N个高音质后端，超时设8秒
+        
         let firstTierCount = 5;
         if (quality === 'master' || quality === 'hires' || quality === 'flac24bit' || quality === 'atmos' || quality === 'atmos_plus') {
-            firstTierCount = 8; // 更多高音质后端
+            firstTierCount = 8; 
         }
         const firstTier = backends.slice(0, firstTierCount);
         let finalUrl = null;
@@ -2545,7 +1923,7 @@ const handleGetMusicUrl = async (source, musicInfo, userQuality) => {
         try {
             const result = await Promise.any(firstTier.map(async (backend) => {
                 let url = await backend.fetch(songId, quality, musicInfo);
-                // 音质严格校验
+                
                 if (!qualityMatch(url, quality)) {
                     throw new Error(`音质不匹配: 请求 ${quality}，但返回链接不符合高音质格式`);
                 }
@@ -2564,7 +1942,7 @@ const handleGetMusicUrl = async (source, musicInfo, userQuality) => {
         }
 
         if (!finalUrl) {
-            // 如果高音质后端失败，再尝试剩余所有后端（可能降级），但使用较短超时
+            
             for (const backend of backends.slice(firstTierCount)) {
                 try {
                     let url = await backend.fetch(songId, quality, musicInfo);
@@ -2597,7 +1975,7 @@ const handleGetMusicUrl = async (source, musicInfo, userQuality) => {
     throw new Error(`所有音质尝试失败（从 ${userQuality} 降至最低）`);
 };
 
-// ==================== 事件注册 ====================
+
 on(EVENT_NAMES.request, ({ action, source, info }) => {
     if (action === 'musicUrl') {
         return handleGetMusicUrl(source, info.musicInfo, info.type);
@@ -2605,7 +1983,7 @@ on(EVENT_NAMES.request, ({ action, source, info }) => {
     return Promise.reject('action not support: ' + action);
 });
 
-// ==================== 初始化 ====================
+
 deviceId = generateDeviceId();
 clientHeader = buildClientHeader();
 userToken = generateToken(null);
@@ -2745,8 +2123,8 @@ if (KW_DECRYPT_PROXY.allowEncryptedLossless && KW_DECRYPT_PROXY.url) console.log
 
   // ==================== 云更新（构建期注入） ====================
   var CLOUD_CHANNELS = ["https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/","https://cdn.jsdelivr.net/gh/moxi5445/lx-music-cloud@main/","https://fastly.jsdelivr.net/gh/moxi5445/lx-music-cloud@main/","https://gh-proxy.com/https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/","https://ghproxy.net/https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/"];
-  var CLOUD_VERSION = 202612282300;
-  var CLOUD_VERSION_TEXT = "2026-12-28 23:00:03";
+  var CLOUD_VERSION = 202612290700;
+  var CLOUD_VERSION_TEXT = "2026-12-29 07:00:04";
   var CLOUD_UPDATE_URL = "https://raw.githubusercontent.com/moxi5445/lx-music-cloud/main/lx-cloud.js";
 
   function cloudHttpGet(u, ms) {
