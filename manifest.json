@@ -1,49 +1,48 @@
 {
-  "v": 202612281900,
-  "updated": "2026-12-28 19:00:03",
+  "v": 202612282300,
+  "updated": "2026-12-28 23:00:03",
   "sources": [
     {
       "n": "fish_music",
-      "v": "1.10.5",
+      "v": "1.10.7",
       "a": "大鱼吃小鱼",
-      "s": 46.23,
+      "s": 46.24,
       "caps": {
-        "kw": 3,
+        "kw": 4,
         "kg": 4,
-        "tx": 4,
+        "tx": 3,
         "wy": 3,
         "mg": 4
       },
       "f": "members/fish-music.js",
-      "md5": "3e646738127a200e6523a120c83a9511"
+      "md5": "526b7671c9441be64e625d75ce8ab863"
     },
     {
-      "n": "宇宙音源",
-      "v": "1.0.3",
-      "a": "Toskysun",
-      "s": 41.32,
+      "n": "星海音乐源",
+      "v": "v3.2.14",
+      "a": "万去了了",
+      "s": 29.66,
       "caps": {
         "kw": 4,
         "kg": 4,
-        "tx": 4,
         "wy": 4
       },
-      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
-      "md5": "f410cf441a271227eef1c97f1e203a4d"
+      "f": "members/xinghai.js",
+      "md5": "9ebb740256271e5d545e74f151bbe3e3"
     },
     {
-      "n": "仓库音源整合",
-      "v": "v1.0.0",
-      "a": "pdone",
-      "s": 37.3,
+      "n": "回避聚合 (HuiBi Aggregate)",
+      "v": "0.0.1",
+      "a": "回避",
+      "s": 29.27,
       "caps": {
         "kw": 4,
-        "kg": 3,
-        "tx": 4,
-        "wy": 3
+        "kg": 4,
+        "tx": 1,
+        "wy": 2
       },
-      "f": "members/lx-music-source-1-0-0-565caa.js",
-      "md5": "565caac7715f9fe3f19cfdbbd4388bda"
+      "f": "members/juhe-huibi-aggregate.js",
+      "md5": "2b5c9247c48c420c80d3fffaceb0b1c9"
     }
   ]
 }
