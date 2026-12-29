@@ -1,27 +1,12 @@
 {
-  "v": 202612290700,
-  "updated": "2026-12-29 07:00:04",
+  "v": 202612291300,
+  "updated": "2026-12-29 13:00:04",
   "sources": [
-    {
-      "n": "宇宙音源",
-      "v": "1.0.3",
-      "a": "Toskysun",
-      "s": 50.11,
-      "caps": {
-        "kw": 4,
-        "kg": 4,
-        "tx": 4,
-        "wy": 4,
-        "mg": 4
-      },
-      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
-      "md5": "f410cf441a271227eef1c97f1e203a4d"
-    },
     {
       "n": "fish_music",
       "v": "1.10.7",
       "a": "大鱼吃小鱼",
-      "s": 48.58,
+      "s": 48.6,
       "caps": {
         "kw": 4,
         "kg": 4,
@@ -33,18 +18,42 @@
       "md5": "526b7671c9441be64e625d75ce8ab863"
     },
     {
-      "n": "回避聚合V0.0.1",
-      "v": "",
-      "a": "",
-      "s": 32.55,
+      "n": "HYWmusic_公益版",
+      "v": "v1.3.0",
+      "a": "Ryn",
+      "s": 39.23,
       "caps": {
         "kw": 4,
         "kg": 3,
-        "tx": 3,
-        "wy": 3
+        "tx": 4,
+        "wy": 4
       },
-      "f": "members/juhev0-0-1.js",
-      "md5": "059857c579536efd6bad491fef7eb60f"
+      "f": "members/hywmusic-gongyi.js",
+      "md5": "85ab381e12bf60761d641873a283799c"
+    },
+    {
+      "n": "K×H测试",
+      "v": "1.7.17",
+      "a": "HYW & Koneko",
+      "s": 18.9,
+      "caps": {
+        "kw": 4,
+        "kg": 1,
+        "mg": 1
+      },
+      "f": "members/k-htest.js",
+      "md5": "7a25b18db20255d9c5ec16422f2350d2"
+    },
+    {
+      "n": "Free listen",
+      "v": "v1.1.1",
+      "a": "",
+      "s": 5.14,
+      "caps": {
+        "wy": 1
+      },
+      "f": "members/free-listen.js",
+      "md5": "1dafe865601c27287ac0e468544b1607"
     }
   ]
 }
