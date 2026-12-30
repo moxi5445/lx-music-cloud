@@ -1,12 +1,12 @@
 {
-  "v": 202612301300,
-  "updated": "2026-12-30 13:00:03",
+  "v": 202612301900,
+  "updated": "2026-12-30 19:00:04",
   "sources": [
     {
       "n": "fish_music",
       "v": "1.10.7",
       "a": "大鱼吃小鱼",
-      "s": 48.61,
+      "s": 48.59,
       "caps": {
         "kw": 4,
         "kg": 4,
@@ -21,7 +21,7 @@
       "n": "HYWmusic_公益版",
       "v": "v1.3.0",
       "a": "Ryn",
-      "s": 39.29,
+      "s": 39.3,
       "caps": {
         "kw": 4,
         "kg": 3,
@@ -32,19 +32,39 @@
       "md5": "85ab381e12bf60761d641873a283799c"
     },
     {
-      "n": "宇宙音源",
-      "v": "1.0.3",
-      "a": "Toskysun",
-      "s": 32.14,
+      "n": "K×H测试",
+      "v": "1.7.17",
+      "a": "HYW & Koneko",
+      "s": 25.14,
       "caps": {
         "kw": 4,
         "kg": 4,
-        "tx": 1,
-        "wy": 1,
         "mg": 1
       },
-      "f": "members/lxmusic-source-all-source-v1-0-3-f410cf.js",
-      "md5": "f410cf441a271227eef1c97f1e203a4d"
+      "f": "members/k-htest.js",
+      "md5": "7a25b18db20255d9c5ec16422f2350d2"
+    },
+    {
+      "n": "收集の聚合接口(LX版)",
+      "v": "1.0.0-beta",
+      "a": "QZ",
+      "s": 6.61,
+      "caps": {
+        "tx": 1
+      },
+      "f": "members/shouji-juheapi-lx.js",
+      "md5": "19d5f3a511c18d60820949f3037bd9f4"
+    },
+    {
+      "n": "Free listen",
+      "v": "v1.1.2",
+      "a": "",
+      "s": 5.14,
+      "caps": {
+        "wy": 1
+      },
+      "f": "members/free-listen.js",
+      "md5": "1f3188f2572b89d6c103436af77b2b50"
     }
   ]
 }
