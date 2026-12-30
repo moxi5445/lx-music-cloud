@@ -1,12 +1,12 @@
 {
-  "v": 202612302300,
-  "updated": "2026-12-30 23:00:02",
+  "v": 202612310700,
+  "updated": "2026-12-31 07:00:07",
   "sources": [
     {
       "n": "fish_music",
       "v": "1.10.7",
       "a": "大鱼吃小鱼",
-      "s": 48.61,
+      "s": 48.62,
       "caps": {
         "kw": 4,
         "kg": 4,
@@ -21,7 +21,7 @@
       "n": "宇宙音源",
       "v": "1.0.3",
       "a": "Toskysun",
-      "s": 44.26,
+      "s": 44.25,
       "caps": {
         "kw": 4,
         "kg": 4,
@@ -33,18 +33,18 @@
       "md5": "f410cf441a271227eef1c97f1e203a4d"
     },
     {
-      "n": "星澜聚合音源 (StellarWave)",
-      "v": "v4.0.2",
-      "a": "星澜团队",
-      "s": 39.09,
+      "n": "杰翔聚合音源",
+      "v": "2.3.0",
+      "a": "https://qm.qq.com/cgi-bin/qm/qr?k=dEBGYbmu1lIRp7bAgHFim0W1uDsYl9v5&jump_from=webapi&authKey=fmTG96MhfqDQ5KARA/OvnuWAigCAloClvYhtSiEQd0jQneXmGons54BwlAh1+bUi",
+      "s": 38.9,
       "caps": {
         "kw": 4,
         "kg": 4,
         "tx": 4,
         "wy": 3
       },
-      "f": "members/juhesource-stellarwave.js",
-      "md5": "2d72efc05993088e4ee75594bcb24ba4"
+      "f": "members/jiexiangjuhesource.js",
+      "md5": "210781c06a445e5f4719dc1391bc46ae"
     }
   ]
 }
