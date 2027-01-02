@@ -1,59 +1,49 @@
 {
-  "v": 202701020700,
-  "updated": "2027-01-02 07:00:10",
+  "v": 202701021300,
+  "updated": "2027-01-02 13:00:05",
   "sources": [
     {
       "n": "fish_music",
-      "v": "1.10.5",
+      "v": "1.10.8",
       "a": "大鱼吃小鱼",
-      "s": 46.55,
+      "s": 46.39,
       "caps": {
-        "kw": 3,
+        "kw": 4,
         "kg": 4,
-        "tx": 4,
+        "tx": 3,
         "wy": 3,
         "mg": 4
       },
       "f": "members/fish-music.js",
-      "md5": "3e646738127a200e6523a120c83a9511"
+      "md5": "9f46d2fe71db242b761e930845787e11"
+    },
+    {
+      "n": "HYWmusic_公益版",
+      "v": "v1.3.0",
+      "a": "Ryn",
+      "s": 39.24,
+      "caps": {
+        "kw": 4,
+        "kg": 3,
+        "tx": 4,
+        "wy": 4
+      },
+      "f": "members/hywmusic-gongyi.js",
+      "md5": "85ab381e12bf60761d641873a283799c"
     },
     {
       "n": "𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ",
       "v": "260925",
       "a": "hello world",
-      "s": 35.78,
-      "caps": {
-        "kw": 4,
-        "kg": 3,
-        "tx": 3,
-        "wy": 4
-      },
-      "f": "members/lxmusic-source-all-helloworldsource-e093f5.js",
-      "md5": "e093f5d0c64bedad446c522b052a1c43"
-    },
-    {
-      "n": "K×H测试",
-      "v": "1.7.17",
-      "a": "HYW & Koneko",
-      "s": 19.16,
+      "s": 30.91,
       "caps": {
         "kw": 4,
         "kg": 1,
-        "mg": 1
+        "tx": 3,
+        "wy": 4
       },
-      "f": "members/k-htest.js",
-      "md5": "7a25b18db20255d9c5ec16422f2350d2"
-    },
-    {
-      "n": "Free listen",
-      "v": "v1.1.1",
-      "a": "",
-      "s": 5.14,
-      "caps": {
-        "wy": 1
-      },
-      "f": "members/free-listen.js",
-      "md5": "1dafe865601c27287ac0e468544b1607"
+      "f": "members/lx-music-source-260925-43bec2.js",
+      "md5": "43bec2edc7a75dfae0f5f990ab04cf41"
     }
   ]
 }
